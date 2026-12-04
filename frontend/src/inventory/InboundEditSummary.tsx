@@ -15,7 +15,7 @@ type InboundEditSummaryProps = {
   movement: InventoryMovementResponse;
   summary: StockSummaryResponse | null;
   quantity: number | null;
-  costCents: number | null;
+  totalCost: number | null;
   movementDate: string;
 };
 
@@ -23,14 +23,14 @@ function InboundEditSummary({
   movement,
   summary,
   quantity,
-  costCents,
+  totalCost,
   movementDate,
 }: InboundEditSummaryProps) {
   const quantityChanged = quantity !== null && quantity !== movement.quantity;
   const unitCostChanged =
     quantity !== null &&
-    costCents !== null &&
-    (quantity !== movement.quantity || costCents !== movement.amount);
+    totalCost !== null &&
+    (quantity !== movement.quantity || totalCost !== movement.amount);
   const dateChanged =
     movementDate !== "" && movementDate !== movement.movementDate;
 
@@ -55,8 +55,8 @@ function InboundEditSummary({
       {unitCostChanged && (
         <Text size="sm">
           Costo unitario:{" "}
-          {formatMoney(unitCost(movement.amount, movement.quantity), 3)} →{" "}
-          {formatMoney(unitCost(costCents, quantity), 3)}
+          {formatMoney(unitCost(movement.amount, movement.quantity))} →{" "}
+          {formatMoney(unitCost(totalCost, quantity))}
         </Text>
       )}
       {dateChanged && (

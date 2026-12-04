@@ -15,7 +15,7 @@ public class InventoryMovementServiceTests
     private const string ProductNotFoundMessage = "El producto no existe.";
     private const string FutureDateMessage = "La fecha no puede ser posterior a hoy.";
 
-    // 24 units for Bs 180,00 (amounts are in cents).
+    // 24 units for Bs 18,00 (amounts are in thousandths).
     private const int Quantity = 24;
     private const int TotalCost = 18000;
     private const string Note = "Compra al proveedor";

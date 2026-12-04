@@ -33,7 +33,7 @@ import {
   formatLastUnitCost,
   unitCost,
 } from "../lib/inventory.ts";
-import { formatMoney, fromCents, toCents } from "../lib/money.ts";
+import { formatMoney, fromThousandths, toThousandths } from "../lib/money.ts";
 import { rememberInSession, savedInboundKey } from "../lib/session.ts";
 import {
   findProductByCode,
@@ -59,7 +59,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
     movement?.quantity ?? "",
   );
   const [cost, setCost] = useState<number | string>(
-    movement ? fromCents(movement.amount).toFixed(2) : "",
+    movement ? fromThousandths(movement.amount).toFixed(2) : "",
   );
   const [movementDate, setMovementDate] = useState(
     () => movement?.movementDate ?? today(),
@@ -90,7 +90,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
       : null;
 
   const validQuantity = Number(quantity) >= 1 ? Number(quantity) : null;
-  const costCents = cost === "" ? null : toCents(Number(cost));
+  const totalCost = cost === "" ? null : toThousandths(Number(cost));
 
   useEffect(() => {
     if (editing) {
@@ -172,7 +172,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
       if (editing) {
         const updated = await updateInboundMovement(movement.id, {
           quantity: quantity === "" ? null : Number(quantity),
-          totalCost: costCents,
+          totalCost,
           movementDate: movementDate === "" ? null : movementDate,
           note,
         });
@@ -187,7 +187,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
       const created = await createInboundMovement({
         productId: product?.id ?? null,
         quantity: quantity === "" ? null : Number(quantity),
-        totalCost: costCents,
+        totalCost,
         movementDate: movementDate === "" ? null : movementDate,
         note,
       });
@@ -276,7 +276,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
           decimalScale={2}
           allowNegative={false}
           // More digits than the API accepts: a barcode scanned here must exceed the limit, not be cut down to a valid cost
-          isAllowed={({ value }) => value.split(".")[0].length <= 7}
+          isAllowed={({ value }) => value.split(".")[0].length <= 6}
           hideControls
           value={cost}
           onChange={(value) => {
@@ -320,7 +320,7 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
             movement={movement}
             summary={summary}
             quantity={validQuantity}
-            costCents={costCents}
+            totalCost={totalCost}
             movementDate={movementDate}
           />
         ) : (
@@ -336,10 +336,10 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
                       ? `Stock actual: ${formatQuantity(summary.stock)}`
                       : `Stock: ${formatQuantity(summary.stock)} → ${formatQuantity(stockAfterInbound(summary.stock, validQuantity))}`}
                   </Text>
-                  {validQuantity !== null && costCents !== null && (
+                  {validQuantity !== null && totalCost !== null && (
                     <Text size="sm">
                       Costo unitario:{" "}
-                      {formatMoney(unitCost(costCents, validQuantity), 3)}
+                      {formatMoney(unitCost(totalCost, validQuantity))}
                     </Text>
                   )}
                   <Text size="sm">

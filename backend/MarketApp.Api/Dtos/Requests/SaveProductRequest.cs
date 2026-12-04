@@ -12,6 +12,6 @@ public record SaveProductRequest
     public string? Name { get; init; }
 
     [Required(ErrorMessage = "Ingrese el precio de venta.")]
-    [Range(1, 999999, ErrorMessage = "El precio de venta debe estar entre Bs 0,01 y Bs 9.999,99.")]
+    [Range(1, 9999990, ErrorMessage = "El precio de venta debe estar entre Bs 0,001 y Bs 9.999,99.")]
     public int? SalePrice { get; init; }
 }

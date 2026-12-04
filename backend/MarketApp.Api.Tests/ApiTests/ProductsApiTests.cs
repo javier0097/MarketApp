@@ -11,7 +11,7 @@ public class ProductsApiTests
     private const string ProductsUrl = "/api/products";
     private const string NextInternalCodeUrl = "/api/products/next-internal-code";
     private const string InboundUrl = "/api/inventory-movements/inbound";
-    private const string PriceRangeMessage = "El precio de venta debe estar entre Bs 0,01 y Bs 9.999,99.";
+    private const string PriceRangeMessage = "El precio de venta debe estar entre Bs 0,001 y Bs 9.999,99.";
     private const string InvalidBarcodeMessage =
         "El código de barras no es válido. Revise que esté bien escrito o marque \"Sin código de barras\".";
 
@@ -40,7 +40,7 @@ public class ProductsApiTests
     }
 
     [Fact]
-    public async Task Create_accepts_a_sale_price_of_one_cent()
+    public async Task Create_accepts_a_sale_price_of_one_thousandth()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
@@ -56,7 +56,7 @@ public class ProductsApiTests
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        using var response = await PostProductAsync(client, ValidBarcode, "Leche entera 1 L", 999999);
+        using var response = await PostProductAsync(client, ValidBarcode, "Leche entera 1 L", 9999990);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -109,7 +109,7 @@ public class ProductsApiTests
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        using var response = await PostProductAsync(client, ValidBarcode, "Leche entera 1 L", 1000000);
+        using var response = await PostProductAsync(client, ValidBarcode, "Leche entera 1 L", 9999991);
         var body = await ReadValidationProblemAsync(response);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -509,7 +509,7 @@ public class ProductsApiTests
     }
 
     [Fact]
-    public async Task Update_accepts_a_sale_price_of_one_cent()
+    public async Task Update_accepts_a_sale_price_of_one_thousandth()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
@@ -527,7 +527,7 @@ public class ProductsApiTests
         using var client = factory.CreateClient();
         var id = await CreateProductAsync(client, ValidBarcode, "Leche entera 1 L", 1250);
 
-        using var response = await PutProductAsync(client, id, ValidBarcode, "Leche entera 1 L", 999999);
+        using var response = await PutProductAsync(client, id, ValidBarcode, "Leche entera 1 L", 9999990);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -573,7 +573,7 @@ public class ProductsApiTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    [InlineData(1000000)]
+    [InlineData(9999991)]
     public async Task Update_returns_400_when_the_sale_price_is_out_of_range(int salePrice)
     {
         using var factory = new ApiFactory();

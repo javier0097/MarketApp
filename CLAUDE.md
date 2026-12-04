@@ -127,11 +127,19 @@ What a file is comes from React conventions and its folder:
 
 ### Money and quantities
 
-Money is stored as **integer cents**, never floating point — SQLite has no
-native decimal type and rounding errors in a finance app are silent and
-cumulative. Convert only at the display boundary, through a single helper.
-Never let a raw integer travel through the code without it being clear whether
-it is currency or units.
+Money is stored as **integer thousandths of a boliviano**, never floating
+point — SQLite has no native decimal type and rounding errors in a finance
+app are silent and cumulative. Thousandths rather than cents because some
+products are sold by the gram, at prices such as Bs 0,042. Convert only at
+the display boundary, through a single helper. Never let a raw integer travel
+through the code without it being clear whether it is currency or units.
+
+Money is shown with two decimals, or three when the third is not zero. Only
+sale prices and unit costs can have a third decimal; amounts that are typed
+or charged never do.
+
+An `int` holds up to about Bs 2,1 million in thousandths: a sum over many
+movements goes into a `long`.
 
 Quantities are integers too (everything is sold by unit for now).
 

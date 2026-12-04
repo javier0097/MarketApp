@@ -36,7 +36,7 @@ public class InventoryMovementsApiTests
     private static readonly string MovementDate = Yesterday.ToString("yyyy-MM-dd");
     private const string Note = "Compra al proveedor";
 
-    // The edit changes the inbound to 30 units for Bs 225,00.
+    // The edit changes the inbound to 30 units for Bs 22,50.
     private const int UpdatedQuantity = 30;
     private const int UpdatedTotalCost = 22500;
     private const string UpdatedNote = "Compra corregida";
@@ -184,7 +184,7 @@ public class InventoryMovementsApiTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(9999999)]
+    [InlineData(99999990)]
     public async Task Create_accepts_a_total_cost_at_the_limits_of_the_range(int totalCost)
     {
         using var factory = new ApiFactory();
@@ -198,7 +198,7 @@ public class InventoryMovementsApiTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(10000000)]
+    [InlineData(99999991)]
     public async Task Create_returns_400_when_the_total_cost_is_out_of_range(int totalCost)
     {
         using var factory = new ApiFactory();
@@ -362,7 +362,7 @@ public class InventoryMovementsApiTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(9999999)]
+    [InlineData(99999990)]
     public async Task Update_accepts_a_total_cost_at_the_limits_of_the_range(int totalCost)
     {
         using var factory = new ApiFactory();
@@ -451,7 +451,7 @@ public class InventoryMovementsApiTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(10000000)]
+    [InlineData(99999991)]
     public async Task Update_returns_400_when_the_total_cost_is_out_of_range(int totalCost)
     {
         using var factory = new ApiFactory();

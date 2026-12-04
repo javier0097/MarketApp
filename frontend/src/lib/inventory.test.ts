@@ -73,7 +73,7 @@ describe("stockAfterInboundEdit", () => {
 
 describe("formatLastUnitCost", () => {
   it("shows that there are no previous inbounds when the quantity is null", () => {
-    const summary = { lastInboundQuantity: null, lastInboundTotalCost: 1250 };
+    const summary = { lastInboundQuantity: null, lastInboundTotalCost: 12500 };
 
     const text = formatLastUnitCost(summary);
 
@@ -89,15 +89,15 @@ describe("formatLastUnitCost", () => {
   });
 
   it("divides the total cost by the quantity", () => {
-    const summary = { lastInboundQuantity: 10, lastInboundTotalCost: 1250 };
+    const summary = { lastInboundQuantity: 10, lastInboundTotalCost: 12500 };
 
     const text = formatLastUnitCost(summary);
 
-    expect(text).toBe("Bs 1,250");
+    expect(text).toBe("Bs 1,25");
   });
 
   it("rounds down when the fourth decimal is below five", () => {
-    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 1000 };
+    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 10000 };
 
     const text = formatLastUnitCost(summary);
 
@@ -105,7 +105,7 @@ describe("formatLastUnitCost", () => {
   });
 
   it("rounds up when the fourth decimal is above five", () => {
-    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 2000 };
+    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 20000 };
 
     const text = formatLastUnitCost(summary);
 
@@ -113,7 +113,7 @@ describe("formatLastUnitCost", () => {
   });
 
   it("rounds an exact half up", () => {
-    const summary = { lastInboundQuantity: 20, lastInboundTotalCost: 25 };
+    const summary = { lastInboundQuantity: 20, lastInboundTotalCost: 250 };
 
     const text = formatLastUnitCost(summary);
 
@@ -125,14 +125,17 @@ describe("formatLastUnitCost", () => {
 
     const text = formatLastUnitCost(summary);
 
-    expect(text).toBe("Bs 0,000");
+    expect(text).toBe("Bs 0,00");
   });
 
   it("adds a dot as thousands separator to a unit cost of a thousand bolivianos or more", () => {
-    const summary = { lastInboundQuantity: 10, lastInboundTotalCost: 12345600 };
+    const summary = {
+      lastInboundQuantity: 10,
+      lastInboundTotalCost: 123456000,
+    };
 
     const text = formatLastUnitCost(summary);
 
-    expect(text).toBe("Bs 12.345,600");
+    expect(text).toBe("Bs 12.345,60");
   });
 });

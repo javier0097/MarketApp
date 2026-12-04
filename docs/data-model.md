@@ -11,7 +11,7 @@ Two tables: `Products` and `InventoryMovements`. The entities live in
 | `Id` | `int` | Auto-increment |
 | `Name` | `string` | Required |
 | `Code` | `string` | Required, unique. A barcode, or an internal code (`TMV00001`) when the product has none |
-| `SalePrice` | `int` | Cents |
+| `SalePrice` | `int` | Thousandths of a boliviano |
 | `MinStock` | `int` | Units. Below this, the product needs restocking |
 | `IsActive` | `bool` | `true` by default. Queries that only want active products filter it explicitly |
 | `CreatedAt` / `UpdatedAt` | `DateTime` | UTC |
@@ -25,7 +25,7 @@ Two tables: `Products` and `InventoryMovements`. The entities live in
 | `ProductId` | `int` | Foreign key to `Product`, indexed |
 | `Type` | `MovementType` | `Inbound = 1`, `Outbound = 2`, stored as an integer |
 | `Quantity` | `int` | Units, always greater than 0 |
-| `Amount` | `int` | Cents, never negative. Cost on inbound, income on outbound, `0` when no money was involved |
+| `Amount` | `int` | Thousandths of a boliviano, never negative. Cost on inbound, income on outbound, `0` when no money was involved |
 | `MovementDate` | `DateOnly` | Calendar date, no time. When it happened; the user can edit it |
 | `CreatedAt` | `DateTime` | UTC. When it was entered |
 | `CreatedById` | `int?` | Null until authentication exists |
@@ -39,9 +39,13 @@ Two tables: `Products` and `InventoryMovements`. The entities live in
 movements that are not voided. There is a single source of truth, and any
 figure can be traced back to the movements behind it.
 
-**Money is stored as integer cents.** SQLite has no decimal type, and
-floating point rounding errors in a finance app are silent and add up over
-time. Amounts are converted to currency only when shown.
+**Money is stored as integer thousandths of a boliviano.** SQLite has no
+decimal type, and floating point rounding errors in a finance app are silent
+and add up over time. Thousandths rather than cents because some products are
+sold by the gram, at prices such as Bs 0,042. Amounts are converted to
+currency only when shown, with a third decimal only when it is not zero. A sum
+over many movements can pass the `int` limit (about Bs 2,1 million), so it
+goes into a `long`.
 
 **Internal codes are `TMV` plus five digits** (`TMV00001`, `TMV00002`, ...).
 Barcodes (EAN, UPC, GTIN) are digits only, so a letter prefix can never
