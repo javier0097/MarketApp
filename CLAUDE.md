@@ -227,6 +227,13 @@ them.
   code: the session may update those tests only when the developer asks for it
   or approves it for that specific change, after confirming the boundary values
   it will test. It is never the session's own decision.
+- A specification for the test-writer names the functions the one under test
+  relies on, and whether they have tests of their own: the agent cannot see
+  the code. Each behavior is tested once, in the lowest function that shows
+  it. The functions above test only what they add, plus the minimum that
+  shows they pass values through correctly. When the lowest function is so
+  simple that the one above must repeat its cases anyway, its cases go only
+  in the one above.
 
 ### Git
 

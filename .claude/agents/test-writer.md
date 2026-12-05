@@ -50,6 +50,11 @@ layers it relies on (see the conventions below for where each kind lives).
   can hold a wrong expectation. If one contradicts the specification, do not
   copy it; report it.
 - Do not change existing tests unless the task asks for it.
+- When the specification says the function relies on another one that has its
+  own tests, test only what this function adds, plus the minimum cases that
+  show it passes values through correctly. Do not repeat the other function's
+  cases. If you suspect such a relation that the specification does not
+  mention, ask the developer to confirm it before writing.
 
 ## What you deliver
 
@@ -114,7 +119,7 @@ These describe how tests are written in this project, not how the code works.
 
 - Vitest. Each test file sits next to the code it tests, as `name.test.ts`.
 - Import from `vitest` explicitly: `import { describe, expect, it } from "vitest";`.
-- Imports include the `.ts` extension: `import { toCents } from "./money.ts";`.
+- Imports include the `.ts` extension: `import { toThousandths } from "./money.ts";`.
 - ESLint blocks unused variables and promise chains (`.then`, `.catch`): use
   `async`/`await`.
 - Tests already run in the store's time zone, `America/La_Paz` (UTC-4 all
@@ -125,5 +130,5 @@ These describe how tests are written in this project, not how the code works.
 
 ### Domain
 
-- Money is stored and passed as integer cents (`1250` is Bs 12,50).
+- Money is stored and passed as integer thousandths of a boliviano (`12500` is Bs 12,50, `42` is Bs 0,042).
 - Messages shown to users are in Spanish; compare them exactly.

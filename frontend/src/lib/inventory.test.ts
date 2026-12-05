@@ -88,54 +88,22 @@ describe("formatLastUnitCost", () => {
     expect(text).toBe("Sin ingresos anteriores");
   });
 
-  it("divides the total cost by the quantity", () => {
-    const summary = { lastInboundQuantity: 10, lastInboundTotalCost: 12500 };
+  // 10000 / 3 = 3333.33, 20000 / 3 = 6666.67 and 250 / 20 = 12.5 thousandths
+  it.each([
+    { quantity: 3, totalCost: 10000, expected: "Bs 3,333" },
+    { quantity: 3, totalCost: 20000, expected: "Bs 6,667" },
+    { quantity: 20, totalCost: 250, expected: "Bs 0,013" },
+  ])(
+    "divides the total cost by the quantity and rounds to the nearest thousandth: $totalCost / $quantity -> $expected",
+    ({ quantity, totalCost, expected }) => {
+      const summary = {
+        lastInboundQuantity: quantity,
+        lastInboundTotalCost: totalCost,
+      };
 
-    const text = formatLastUnitCost(summary);
+      const text = formatLastUnitCost(summary);
 
-    expect(text).toBe("Bs 1,25");
-  });
-
-  it("rounds down when the fourth decimal is below five", () => {
-    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 10000 };
-
-    const text = formatLastUnitCost(summary);
-
-    expect(text).toBe("Bs 3,333");
-  });
-
-  it("rounds up when the fourth decimal is above five", () => {
-    const summary = { lastInboundQuantity: 3, lastInboundTotalCost: 20000 };
-
-    const text = formatLastUnitCost(summary);
-
-    expect(text).toBe("Bs 6,667");
-  });
-
-  it("rounds an exact half up", () => {
-    const summary = { lastInboundQuantity: 20, lastInboundTotalCost: 250 };
-
-    const text = formatLastUnitCost(summary);
-
-    expect(text).toBe("Bs 0,013");
-  });
-
-  it("shows a zero unit cost when the total cost is zero", () => {
-    const summary = { lastInboundQuantity: 5, lastInboundTotalCost: 0 };
-
-    const text = formatLastUnitCost(summary);
-
-    expect(text).toBe("Bs 0,00");
-  });
-
-  it("adds a dot as thousands separator to a unit cost of a thousand bolivianos or more", () => {
-    const summary = {
-      lastInboundQuantity: 10,
-      lastInboundTotalCost: 123456000,
-    };
-
-    const text = formatLastUnitCost(summary);
-
-    expect(text).toBe("Bs 12.345,60");
-  });
+      expect(text).toBe(expected);
+    },
+  );
 });

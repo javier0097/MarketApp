@@ -20,6 +20,8 @@ it predictably badly, following the paths they know work.
 - It runs on one Windows laptop, in a desktop browser. It is not on the
   internet, and one person uses it at a time.
 - Everything is in Spanish. Money is in bolivianos (Bs) with a decimal comma.
+  Sale prices and unit costs can have three decimals, since some products are
+  sold by the gram (Bs 0,042); amounts paid or charged have two.
 - Most products are identified by a barcode, read with a USB barcode scanner
   that types the code as if it were a keyboard. Some products have no barcode.
 - When stock arrives they load products one after another, sometimes hundreds,
