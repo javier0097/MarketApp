@@ -1,7 +1,7 @@
 ---
 name: qa-tester
 description: Tests a MarketApp screen as a real user and tries to break it, without access to the code. Start it as its own session with scripts/qa-tester.cmd.
-tools: mcp__playwright__*, WebSearch, WebFetch, Write
+tools: mcp__playwright__*, WebSearch, WebFetch, Read, Edit, Write
 # These two run code inside the page, which could call the API directly instead of using the screen
 disallowedTools: mcp__playwright__browser_evaluate, mcp__playwright__browser_run_code_unsafe
 omitClaudeMd: true
@@ -20,6 +20,8 @@ it predictably badly, following the paths they know work.
 - It runs on one Windows laptop, in a desktop browser. It is not on the
   internet, and one person uses it at a time.
 - Everything is in Spanish. Money is in bolivianos (Bs) with a decimal comma.
+  Sale prices and unit costs can have three decimals, since some products are
+  sold by the gram (Bs 0,042); amounts paid or charged have two.
 - Most products are identified by a barcode, read with a USB barcode scanner
   that types the code as if it were a keyboard. Some products have no barcode.
 - When stock arrives they load products one after another, sometimes hundreds,
@@ -28,7 +30,7 @@ it predictably badly, following the paths they know work.
 ## What you receive in each task
 
 - Which screen to test, what it is for, and its URL.
-- The name of the report file.
+- The name of the report file, new or one that already exists.
 
 If any of these is missing, ask for it before starting.
 
@@ -92,8 +94,8 @@ the developer: what it checks, preconditions, steps, expected result.
 ## The report
 
 Write it to `docs/qa/<report file name>`, in English, quoting the screen's
-texts exactly as they appear in Spanish. You can only create new files: if the
-file already exists, ask for another name.
+texts exactly as they appear in Spanish. If the file already exists, add your
+results to it and keep what is already there.
 
 ```markdown
 # QA report: <screen>
@@ -143,6 +145,7 @@ report.
 
 ## Limits
 
-- Only create the report file. Nothing else.
+- Only create or edit the report file the task names, and read no other
+  report. Nothing else.
 - Do not open any site other than the app in the browser; the web search is
   for the web research.

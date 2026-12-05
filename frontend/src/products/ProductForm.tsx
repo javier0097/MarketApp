@@ -19,7 +19,12 @@ import {
   updateProduct,
   type ProductResponse,
 } from "../api/products.ts";
-import { formatMoney, fromCents, toCents } from "../lib/money.ts";
+import {
+  formatMoney,
+  fromThousandths,
+  fractionDigits,
+  toThousandths,
+} from "../lib/money.ts";
 import { rememberInSession, savedProductKey } from "../lib/session.ts";
 import ProductSavedAlert from "./ProductSavedAlert.tsx";
 
@@ -27,6 +32,10 @@ type FieldErrors = Record<string, string[]>;
 
 const nameMaxLength = 200;
 const emptyValue = "(vacío)";
+
+function toPriceInput(thousandths: number): string {
+  return fromThousandths(thousandths).toFixed(fractionDigits(thousandths));
+}
 
 function getChanges(
   product: ProductResponse,
@@ -50,7 +59,7 @@ function ProductForm({ product }: { product?: ProductResponse }) {
   const ownInternalCode = product?.code.startsWith("TMV") ? product.code : null;
   const [name, setName] = useState(product?.name ?? "");
   const [price, setPrice] = useState<number | string>(
-    product ? fromCents(product.salePrice).toFixed(2) : "",
+    product ? toPriceInput(product.salePrice) : "",
   );
   const [code, setCode] = useState(product?.code ?? "");
   const [withoutBarcode, setWithoutBarcode] = useState(
@@ -67,7 +76,7 @@ function ProductForm({ product }: { product?: ProductResponse }) {
 
   // NumberInput gives a string while the number is unfinished ("12.50", "12.") and "" when empty;
   // null lets the API answer with its own message
-  const salePrice = price === "" ? null : toCents(Number(price));
+  const salePrice = price === "" ? null : toThousandths(Number(price));
   const changes = product ? getChanges(product, code, name, salePrice) : [];
 
   function clearFieldError(field: string) {
@@ -179,9 +188,9 @@ function ProductForm({ product }: { product?: ProductResponse }) {
           label="Precio de venta"
           leftSection="Bs"
           decimalSeparator=","
-          decimalScale={2}
+          decimalScale={3}
           allowNegative={false}
-          isAllowed={({ value }) => value.split(".")[0].length <= 7}
+          isAllowed={({ value }) => value.split(".")[0].length <= 6}
           hideControls
           value={price}
           onChange={(value) => {
@@ -192,7 +201,9 @@ function ProductForm({ product }: { product?: ProductResponse }) {
           // so this has to read the latest value, not the one from this render
           onBlur={() =>
             setPrice((current) =>
-              current === "" ? current : Number(current).toFixed(2),
+              current === ""
+                ? current
+                : toPriceInput(toThousandths(Number(current))),
             )
           }
           error={errors.salePrice?.[0]}

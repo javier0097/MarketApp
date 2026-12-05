@@ -88,9 +88,14 @@ expected. They stay as a separate check, done at the end.
   `frontend/src/**/*.test.ts`; any other path is blocked, so it never sees the
   production code. Reading the existing tests lets it extend them and skip what
   is already covered; its prompt treats them as coverage, not as the rules.
-- The qa-tester has the browser, web search and file creation; the browser
-  tools that run code inside the page are removed, so it can only use the
-  screen.
+- The qa-tester has the browser and web search; the browser tools that run
+  code inside the page are removed, so it can only use the screen. It can
+  read, edit and create QA reports only: a hook like the test-writer's
+  (`scripts/hooks/qa-reports-only.mjs`, set up in
+  `.claude/qa-tester.settings.json`) lets through only `docs/qa/*.md`, except
+  its README. Its prompt limits it further to the report its task names, so
+  the decisions in other reports do not anchor it, and their reasons, which
+  sometimes describe the code, stay out of its reach.
 - The test conventions and what any user knows about the store are written in
   the prompts. **If you change the lint rules or how tests are written, update
   `.claude/agents/test-writer.md` too.**

@@ -221,7 +221,7 @@ function MovementTable({
             </Table.Td>
             <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
               {movement.type === "Inbound" &&
-                formatMoney(unitCost(movement.amount, movement.quantity), 3)}
+                formatMoney(unitCost(movement.amount, movement.quantity))}
             </Table.Td>
             <Table.Td style={{ overflowWrap: "anywhere" }}>
               {movement.note}

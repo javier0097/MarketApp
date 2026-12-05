@@ -76,7 +76,7 @@ CLI installed, signed in and on the `PATH` (`claude --version` must work).
 | Script | What it does |
 | --- | --- |
 | `.\scripts\test-writer.cmd` | Opens the test-writer. Give it what to test (signatures or an API contract), the rule it must follow and where to write the tests. Run the tests it writes yourself. |
-| `.\scripts\qa-tester.cmd` | Opens the qa-tester against the QA app, starting the app if it is not running. Give it the screen, what it is for, its URL and the report name (e.g. `MKA-4-product-form.md`). The report lands in [`docs/qa/`](docs/qa/README.md). |
+| `.\scripts\qa-tester.cmd` | Opens the qa-tester against the QA app, starting the app if it is not running. Give it the screen, what it is for, its URL and the report name (e.g. `MKA-4-product-form.md`). The report lands in [`docs/qa/`](docs/qa/README.md); the name of an existing report makes it add to that one. |
 | `.\scripts\qa-app.cmd` | Runs only the QA app at http://localhost:5130, to run the report's manual test cases or reproduce a finding. |
 
 Leave an agent with `/exit`. The qa-tester's browser opens in its own Edge

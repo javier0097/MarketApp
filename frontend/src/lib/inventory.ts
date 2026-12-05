@@ -25,7 +25,6 @@ export function formatLastUnitCost(summary: {
     ? "Sin ingresos anteriores"
     : formatMoney(
         unitCost(summary.lastInboundTotalCost, summary.lastInboundQuantity),
-        3,
       );
 }
 

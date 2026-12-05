@@ -1,147 +1,205 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, fromCents, toCents } from "./money.ts";
+import {
+  formatMoney,
+  fractionDigits,
+  fromThousandths,
+  toThousandths,
+} from "./money.ts";
 
-// Only non-negative amounts with at most two decimals reach this function.
-describe("toCents", () => {
-  it("converts an amount with two decimals to cents", () => {
+// Only non-negative amounts with at most three decimals reach this function.
+describe("toThousandths", () => {
+  it("converts an amount with two decimals to thousandths", () => {
     const amount = 12.34;
 
-    const cents = toCents(amount);
+    const thousandths = toThousandths(amount);
 
-    expect(cents).toBe(1234);
-  });
-
-  it("converts an amount with one decimal to cents", () => {
-    const amount = 12.5;
-
-    const cents = toCents(amount);
-
-    expect(cents).toBe(1250);
-  });
-
-  it("converts a whole amount to cents", () => {
-    const amount = 12;
-
-    const cents = toCents(amount);
-
-    expect(cents).toBe(1200);
-  });
-
-  it("converts zero to zero cents", () => {
-    const amount = 0;
-
-    const cents = toCents(amount);
-
-    expect(cents).toBe(0);
+    expect(thousandths).toBe(12340);
   });
 
   it.each([
-    { amount: 0.01, expected: 1 },
-    { amount: 0.1, expected: 10 },
-    { amount: 0.99, expected: 99 },
+    { amount: 12.345, expected: 12345 },
+    { amount: 12.305, expected: 12305 },
+    { amount: 12.005, expected: 12005 },
+  ])(
+    "converts an amount with three decimals to thousandths: $amount -> $expected",
+    ({ amount, expected }) => {
+      const thousandths = toThousandths(amount);
+
+      expect(thousandths).toBe(expected);
+    },
+  );
+
+  it("converts an amount with one decimal to thousandths", () => {
+    const amount = 12.5;
+
+    const thousandths = toThousandths(amount);
+
+    expect(thousandths).toBe(12500);
+  });
+
+  it("converts a whole amount to thousandths", () => {
+    const amount = 12;
+
+    const thousandths = toThousandths(amount);
+
+    expect(thousandths).toBe(12000);
+  });
+
+  it("converts zero to zero thousandths", () => {
+    const amount = 0;
+
+    const thousandths = toThousandths(amount);
+
+    expect(thousandths).toBe(0);
+  });
+
+  it.each([
+    { amount: 0.01, expected: 10 },
+    { amount: 0.1, expected: 100 },
+    { amount: 0.99, expected: 990 },
   ])(
     "converts an amount below one boliviano: $amount -> $expected",
     ({ amount, expected }) => {
-      const cents = toCents(amount);
+      const thousandths = toThousandths(amount);
 
-      expect(cents).toBe(expected);
-    },
-  );
-
-  // In binary floating point, amount * 100 lands just below the right value
-  // (19.99 * 100 === 1998.9999999999998), so cutting off the decimals loses a cent.
-  it.each([
-    { amount: 19.99, expected: 1999 },
-    { amount: 0.29, expected: 29 },
-    { amount: 0.57, expected: 57 },
-    { amount: 1.15, expected: 115 },
-    { amount: 4.35, expected: 435 },
-  ])(
-    "returns the exact cents when multiplying by 100 falls just below them: $amount -> $expected",
-    ({ amount, expected }) => {
-      const cents = toCents(amount);
-
-      expect(cents).toBe(expected);
-    },
-  );
-
-  // Here amount * 100 lands just above the right value
-  // (0.07 * 100 === 7.000000000000001), so rounding up adds a cent.
-  it.each([
-    { amount: 0.07, expected: 7 },
-    { amount: 1.1, expected: 110 },
-  ])(
-    "returns the exact cents when multiplying by 100 falls just above them: $amount -> $expected",
-    ({ amount, expected }) => {
-      const cents = toCents(amount);
-
-      expect(cents).toBe(expected);
+      expect(thousandths).toBe(expected);
     },
   );
 
   it.each([
-    { amount: 9999.99, expected: 999999 },
-    { amount: 1234567.89, expected: 123456789 },
+    { amount: 0.001, expected: 1 },
+    { amount: 0.005, expected: 5 },
+    { amount: 0.125, expected: 125 },
+    { amount: 0.999, expected: 999 },
   ])(
-    "converts a large amount to cents: $amount -> $expected",
+    "converts an amount with three decimals below one boliviano: $amount -> $expected",
     ({ amount, expected }) => {
-      const cents = toCents(amount);
+      const thousandths = toThousandths(amount);
 
-      expect(cents).toBe(expected);
+      expect(thousandths).toBe(expected);
+    },
+  );
+
+  // In binary floating point, amount * 1000 lands just below the right value
+  // (1.001 * 1000 === 1000.9999999999999), so cutting off the decimals loses a thousandth.
+  it.each([
+    { amount: 1.001, expected: 1001 },
+    { amount: 1.005, expected: 1005 },
+    { amount: 1.015, expected: 1015 },
+  ])(
+    "returns the exact thousandths when multiplying by 1000 falls just below them: $amount -> $expected",
+    ({ amount, expected }) => {
+      const thousandths = toThousandths(amount);
+
+      expect(thousandths).toBe(expected);
+    },
+  );
+
+  // Here amount * 1000 lands just above the right value
+  // (2.007 * 1000 === 2007.0000000000002), so rounding up adds a thousandth.
+  it.each([
+    { amount: 2.007, expected: 2007 },
+    { amount: 2.035, expected: 2035 },
+  ])(
+    "returns the exact thousandths when multiplying by 1000 falls just above them: $amount -> $expected",
+    ({ amount, expected }) => {
+      const thousandths = toThousandths(amount);
+
+      expect(thousandths).toBe(expected);
+    },
+  );
+
+  it.each([
+    { amount: 9999.99, expected: 9999990 },
+    { amount: 1234567.89, expected: 1234567890 },
+    { amount: 1234567.891, expected: 1234567891 },
+  ])(
+    "converts a large amount to thousandths: $amount -> $expected",
+    ({ amount, expected }) => {
+      const thousandths = toThousandths(amount);
+
+      expect(thousandths).toBe(expected);
     },
   );
 });
 
-describe("fromCents", () => {
-  it("converts cents to an amount with two decimals", () => {
-    const cents = 1234;
+describe("fromThousandths", () => {
+  it("converts thousandths to an amount with two decimals", () => {
+    const thousandths = 12340;
 
-    const amount = fromCents(cents);
+    const amount = fromThousandths(thousandths);
 
     expect(amount).toBe(12.34);
   });
 
-  it("converts cents to an amount with one decimal", () => {
-    const cents = 1250;
+  it.each([
+    { thousandths: 12345, expected: 12.345 },
+    { thousandths: 12305, expected: 12.305 },
+    { thousandths: 12005, expected: 12.005 },
+  ])(
+    "converts thousandths to an amount with three decimals: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const amount = fromThousandths(thousandths);
 
-    const amount = fromCents(cents);
+      expect(amount).toBe(expected);
+    },
+  );
+
+  it("converts thousandths to an amount with one decimal", () => {
+    const thousandths = 12500;
+
+    const amount = fromThousandths(thousandths);
 
     expect(amount).toBe(12.5);
   });
 
-  it("converts cents to a whole amount", () => {
-    const cents = 1200;
+  it("converts thousandths to a whole amount", () => {
+    const thousandths = 12000;
 
-    const amount = fromCents(cents);
+    const amount = fromThousandths(thousandths);
 
     expect(amount).toBe(12);
   });
 
-  it("converts zero cents to zero", () => {
-    const cents = 0;
+  it("converts zero thousandths to zero", () => {
+    const thousandths = 0;
 
-    const amount = fromCents(cents);
+    const amount = fromThousandths(thousandths);
 
     expect(amount).toBe(0);
   });
 
   it.each([
-    { cents: 1, expected: 0.01 },
-    { cents: 10, expected: 0.1 },
-    { cents: 99, expected: 0.99 },
+    { thousandths: 10, expected: 0.01 },
+    { thousandths: 100, expected: 0.1 },
+    { thousandths: 990, expected: 0.99 },
   ])(
-    "converts an amount below one boliviano: $cents -> $expected",
-    ({ cents, expected }) => {
-      const amount = fromCents(cents);
+    "converts an amount below one boliviano: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const amount = fromThousandths(thousandths);
+
+      expect(amount).toBe(expected);
+    },
+  );
+
+  it.each([
+    { thousandths: 1, expected: 0.001 },
+    { thousandths: 5, expected: 0.005 },
+    { thousandths: 125, expected: 0.125 },
+    { thousandths: 999, expected: 0.999 },
+  ])(
+    "converts an amount with three decimals below one boliviano: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const amount = fromThousandths(thousandths);
 
       expect(amount).toBe(expected);
     },
   );
 
   it("converts exactly one boliviano", () => {
-    const cents = 100;
+    const thousandths = 1000;
 
-    const amount = fromCents(cents);
+    const amount = fromThousandths(thousandths);
 
     expect(amount).toBe(1);
   });
@@ -149,247 +207,210 @@ describe("fromCents", () => {
   // toBe requires the exact decimal value: a result with floating point
   // residue, even in its last digit, loses the comparison.
   it.each([
-    { cents: 7, expected: 0.07 },
-    { cents: 29, expected: 0.29 },
-    { cents: 57, expected: 0.57 },
-    { cents: 110, expected: 1.1 },
-    { cents: 115, expected: 1.15 },
-    { cents: 435, expected: 4.35 },
-    { cents: 1999, expected: 19.99 },
+    { thousandths: 70, expected: 0.07 },
+    { thousandths: 290, expected: 0.29 },
+    { thousandths: 570, expected: 0.57 },
+    { thousandths: 1100, expected: 1.1 },
+    { thousandths: 1150, expected: 1.15 },
+    { thousandths: 4350, expected: 4.35 },
+    { thousandths: 19990, expected: 19.99 },
   ])(
-    "returns the exact amount without floating point residue: $cents -> $expected",
-    ({ cents, expected }) => {
-      const amount = fromCents(cents);
+    "returns the exact amount without floating point residue: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const amount = fromThousandths(thousandths);
 
       expect(amount).toBe(expected);
     },
   );
 
-  it("converts the largest number of cents that can arrive", () => {
-    const cents = 999999;
+  it.each([
+    { thousandths: 9999990, expected: 9999.99 },
+    { thousandths: 1234567890, expected: 1234567.89 },
+    { thousandths: 1234567891, expected: 1234567.891 },
+  ])(
+    "converts a large number of thousandths: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const amount = fromThousandths(thousandths);
 
-    const amount = fromCents(cents);
+      expect(amount).toBe(expected);
+    },
+  );
 
-    expect(amount).toBe(9999.99);
-  });
+  it.each([
+    { thousandths: 10 },
+    { thousandths: 570 },
+    { thousandths: 1150 },
+    { thousandths: 19990 },
+  ])(
+    "gets the original thousandths back when converted with toThousandths: $thousandths",
+    ({ thousandths }) => {
+      const amount = fromThousandths(thousandths);
 
-  it.each([{ cents: 1 }, { cents: 57 }, { cents: 115 }, { cents: 1999 }])(
-    "gets the original cents back when converted with toCents: $cents",
-    ({ cents }) => {
-      const amount = fromCents(cents);
+      expect(toThousandths(amount)).toBe(thousandths);
+    },
+  );
 
-      expect(toCents(amount)).toBe(cents);
+  it.each([
+    { thousandths: 1 },
+    { thousandths: 5 },
+    { thousandths: 1005 },
+    { thousandths: 12345 },
+    { thousandths: 19999 },
+  ])(
+    "gets the original thousandths with three decimals back when converted with toThousandths: $thousandths",
+    ({ thousandths }) => {
+      const amount = fromThousandths(thousandths);
+
+      expect(toThousandths(amount)).toBe(thousandths);
     },
   );
 });
 
-describe("formatMoney", () => {
-  it("formats cents as bolivianos with two decimals", () => {
-    const cents = 1234;
+// fractionDigits' two- and three-decimal cases are covered by formatMoney, which needs them anyway;
+// these cover only how rounding changes its answer.
+describe("fractionDigits", () => {
+  it.each([
+    { thousandths: 12339.6, expected: 2 },
+    { thousandths: 12339.5, expected: 2 },
+    { thousandths: 12340.4, expected: 2 },
+  ])(
+    "returns two when rounding leaves the third decimal at zero: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const digits = fractionDigits(thousandths);
 
-    const text = formatMoney(cents);
+      expect(digits).toBe(expected);
+    },
+  );
+});
+
+// Only non-negative numbers of thousandths reach this function; they can have decimals.
+describe("formatMoney", () => {
+  it("shows two decimals when the third decimal is zero", () => {
+    const thousandths = 12340;
+
+    const text = formatMoney(thousandths);
 
     expect(text).toBe("Bs 12,34");
   });
 
   it("keeps the trailing zero of the cents", () => {
-    const cents = 1250;
+    const thousandths = 12500;
 
-    const text = formatMoney(cents);
+    const text = formatMoney(thousandths);
 
     expect(text).toBe("Bs 12,50");
   });
 
-  it("shows two zero decimals for a whole amount", () => {
-    const cents = 1200;
+  it("formats zero thousandths", () => {
+    const thousandths = 0;
 
-    const text = formatMoney(cents);
-
-    expect(text).toBe("Bs 12,00");
-  });
-
-  it("formats zero cents", () => {
-    const cents = 0;
-
-    const text = formatMoney(cents);
+    const text = formatMoney(thousandths);
 
     expect(text).toBe("Bs 0,00");
   });
 
   it.each([
-    { cents: 1, expected: "Bs 0,01" },
-    { cents: 10, expected: "Bs 0,10" },
-    { cents: 99, expected: "Bs 0,99" },
+    { thousandths: 10, expected: "Bs 0,01" },
+    { thousandths: 100, expected: "Bs 0,10" },
+    { thousandths: 990, expected: "Bs 0,99" },
   ])(
-    "shows a leading zero for amounts below one boliviano: $cents -> $expected",
-    ({ cents, expected }) => {
-      const text = formatMoney(cents);
+    "shows a leading zero for amounts below one boliviano: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
-  it("formats exactly one boliviano", () => {
-    const cents = 100;
-
-    const text = formatMoney(cents);
-
-    expect(text).toBe("Bs 1,00");
-  });
-
   it("does not add a thousands separator below one thousand", () => {
-    const cents = 99999;
+    const thousandths = 999990;
 
-    const text = formatMoney(cents);
+    const text = formatMoney(thousandths);
 
     expect(text).toBe("Bs 999,99");
   });
 
   it.each([
-    { cents: 100000, expected: "Bs 1.000,00" },
-    { cents: 123456, expected: "Bs 1.234,56" },
-    { cents: 999999, expected: "Bs 9.999,99" },
+    { thousandths: 1000000, expected: "Bs 1.000,00" },
+    { thousandths: 1234560, expected: "Bs 1.234,56" },
+    { thousandths: 9999990, expected: "Bs 9.999,99" },
   ])(
-    "adds a dot as thousands separator from one thousand: $cents -> $expected",
-    ({ cents, expected }) => {
-      const text = formatMoney(cents);
+    "adds a dot as thousands separator from one thousand: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
   it.each([
-    { cents: 10000000, expected: "Bs 100.000,00" },
-    { cents: 99999999, expected: "Bs 999.999,99" },
-    { cents: 100000000, expected: "Bs 1.000.000,00" },
-    { cents: 123456789, expected: "Bs 1.234.567,89" },
+    { thousandths: 100000000, expected: "Bs 100.000,00" },
+    { thousandths: 999999990, expected: "Bs 999.999,99" },
+    { thousandths: 1000000000, expected: "Bs 1.000.000,00" },
+    { thousandths: 1234567890, expected: "Bs 1.234.567,89" },
   ])(
-    "separates every group of three digits in large amounts: $cents -> $expected",
-    ({ cents, expected }) => {
-      const text = formatMoney(cents);
+    "separates every group of three digits in large amounts: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
   it("separates the currency from the amount with a regular space", () => {
-    const cents = 1250;
+    const thousandths = 12500;
 
-    const text = formatMoney(cents);
+    const text = formatMoney(thousandths);
 
     expect(text.slice(0, 3)).toBe("Bs ");
   });
 
-  it("formats back an amount converted with toCents", () => {
-    const cents = toCents(19.99);
-
-    const text = formatMoney(cents);
-
-    expect(text).toBe("Bs 19,99");
-  });
-
   it.each([
-    { cents: 1234, fractionDigits: 3, expected: "Bs 12,340" },
-    { cents: 7, fractionDigits: 3, expected: "Bs 0,070" },
-    { cents: 1234, fractionDigits: 4, expected: "Bs 12,3400" },
+    { thousandths: 12345, expected: "Bs 12,345" },
+    { thousandths: 12305, expected: "Bs 12,305" },
+    { thousandths: 12005, expected: "Bs 12,005" },
   ])(
-    "pads with zeros when asked for more decimals than the cents have: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
+    "shows three decimals when the third decimal is not zero: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
   it.each([
-    { cents: 1234.5, fractionDigits: 3, expected: "Bs 12,345" },
-    { cents: 0.5, fractionDigits: 3, expected: "Bs 0,005" },
+    { thousandths: 12345.4, expected: "Bs 12,345" },
+    { thousandths: 12344.1, expected: "Bs 12,344" },
   ])(
-    "shows the fraction of a cent when the decimals allow it: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
-
-      expect(text).toBe(expected);
-    },
-  );
-
-  it("shows no decimal separator with zero decimals", () => {
-    const cents = 1200;
-
-    const text = formatMoney(cents, 0);
-
-    expect(text).toBe("Bs 12");
-  });
-
-  it("keeps the trailing zero with one decimal", () => {
-    const cents = 1200;
-
-    const text = formatMoney(cents, 1);
-
-    expect(text).toBe("Bs 12,0");
-  });
-
-  it.each([
-    { cents: 1234, fractionDigits: 1, expected: "Bs 12,3" },
-    { cents: 1234.4, fractionDigits: 2, expected: "Bs 12,34" },
-  ])(
-    "rounds down when the hidden digits are below half: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
+    "rounds a fraction of a thousandth below half down: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
   it.each([
-    { cents: 1267, fractionDigits: 0, expected: "Bs 13" },
-    { cents: 1267, fractionDigits: 1, expected: "Bs 12,7" },
-    { cents: 1234.6, fractionDigits: 2, expected: "Bs 12,35" },
+    { thousandths: 12345.6, expected: "Bs 12,346" },
+    { thousandths: 12344.9, expected: "Bs 12,345" },
   ])(
-    "rounds up when the hidden digits are above half: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
+    "rounds a fraction of a thousandth above half up: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },
   );
 
   it.each([
-    { cents: 1250, fractionDigits: 0, expected: "Bs 13" },
-    { cents: 115, fractionDigits: 1, expected: "Bs 1,2" },
-    { cents: 1235, fractionDigits: 1, expected: "Bs 12,4" },
-    { cents: 1234.5, fractionDigits: 2, expected: "Bs 12,35" },
-    { cents: 1234.55, fractionDigits: 3, expected: "Bs 12,346" },
+    { thousandths: 0.5, expected: "Bs 0,001" },
+    { thousandths: 12344.5, expected: "Bs 12,345" },
+    { thousandths: 12345.5, expected: "Bs 12,346" },
+    { thousandths: 1004.5, expected: "Bs 1,005" },
   ])(
-    "rounds an exact half up: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
-
-      expect(text).toBe(expected);
-    },
-  );
-
-  it.each([
-    { cents: 99999, fractionDigits: 0, expected: "Bs 1.000" },
-    { cents: 99999, fractionDigits: 1, expected: "Bs 1.000,0" },
-    { cents: 99999.7, fractionDigits: 2, expected: "Bs 1.000,00" },
-  ])(
-    "adds the thousands separator when rounding up reaches one thousand: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
-
-      expect(text).toBe(expected);
-    },
-  );
-
-  it.each([
-    { cents: 49, fractionDigits: 0, expected: "Bs 0" },
-    { cents: 4, fractionDigits: 1, expected: "Bs 0,0" },
-    { cents: 0.4, fractionDigits: 2, expected: "Bs 0,00" },
-  ])(
-    "rounds an amount too small for the decimals shown down to zero: $cents with $fractionDigits -> $expected",
-    ({ cents, fractionDigits, expected }) => {
-      const text = formatMoney(cents, fractionDigits);
+    "rounds an exact half of a thousandth up: $thousandths -> $expected",
+    ({ thousandths, expected }) => {
+      const text = formatMoney(thousandths);
 
       expect(text).toBe(expected);
     },

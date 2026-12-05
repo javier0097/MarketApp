@@ -127,11 +127,19 @@ What a file is comes from React conventions and its folder:
 
 ### Money and quantities
 
-Money is stored as **integer cents**, never floating point — SQLite has no
-native decimal type and rounding errors in a finance app are silent and
-cumulative. Convert only at the display boundary, through a single helper.
-Never let a raw integer travel through the code without it being clear whether
-it is currency or units.
+Money is stored as **integer thousandths of a boliviano**, never floating
+point — SQLite has no native decimal type and rounding errors in a finance
+app are silent and cumulative. Thousandths rather than cents because some
+products are sold by the gram, at prices such as Bs 0,042. Convert only at
+the display boundary, through a single helper. Never let a raw integer travel
+through the code without it being clear whether it is currency or units.
+
+Money is shown with two decimals, or three when the third is not zero. Only
+sale prices and unit costs can have a third decimal; amounts that are typed
+or charged never do.
+
+An `int` holds up to about Bs 2,1 million in thousandths: a sum over many
+movements goes into a `long`.
 
 Quantities are integers too (everything is sold by unit for now).
 
@@ -219,6 +227,13 @@ them.
   code: the session may update those tests only when the developer asks for it
   or approves it for that specific change, after confirming the boundary values
   it will test. It is never the session's own decision.
+- A specification for the test-writer names the functions the one under test
+  relies on, and whether they have tests of their own: the agent cannot see
+  the code. Each behavior is tested once, in the lowest function that shows
+  it. The functions above test only what they add, plus the minimum that
+  shows they pass values through correctly. When the lowest function is so
+  simple that the one above must repeat its cases anyway, its cases go only
+  in the one above.
 
 ### Git
 

@@ -1,3 +1,16 @@
 {
-  "claudeMdExcludes": ["**/CLAUDE.md"]
+  "claudeMdExcludes": ["**/CLAUDE.md"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/hooks/qa-reports-only.mjs"
+          }
+        ]
+      }
+    ]
+  }
 }
