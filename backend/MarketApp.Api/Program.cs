@@ -32,6 +32,7 @@ builder.Services.AddDbContext<MarketAppDbContext>(options => options
     .EnableSensitiveDataLogging());
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryMovementService, InventoryMovementService>();
+builder.Services.AddScoped<ISaleService, SaleService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 

@@ -1,0 +1,121 @@
+using MarketApp.Api.Data;
+using MarketApp.Api.Dtos.Requests;
+using MarketApp.Api.Dtos.Responses;
+using MarketApp.Api.Entities;
+using MarketApp.Api.Enums;
+using MarketApp.Api.Exceptions;
+using MarketApp.Api.Helpers;
+using MarketApp.Api.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace MarketApp.Api.Services;
+
+public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : ISaleService
+{
+    private const long MaxTotal = 99999990;
+
+    public async Task<SaleResponse> CreateAsync(CreateSaleRequest request)
+    {
+        var saleDate = request.SaleDate!.Value;
+        MovementDateHelper.ValidateNotAfterToday(saleDate, nameof(CreateSaleRequest.SaleDate));
+        MovementDateHelper.ValidateNotOlderThanOneYear(saleDate, nameof(CreateSaleRequest.SaleDate));
+
+        var lines = request.Lines!;
+        var products = await GetSellableProductsAsync(lines);
+
+        var amounts = lines
+            .Select(line => SaleHelper.LineAmount(products[line.ProductId!.Value].SalePrice, line.Quantity!.Value))
+            .ToList();
+        var total = amounts.Sum();
+        if (total > MaxTotal)
+        {
+            throw new FieldValidationException("total", $"El total de la venta no puede superar {MoneyHelper.Format(MaxTotal)}.");
+        }
+
+        var paymentMethod = request.PaymentMethod!.Value;
+        ValidatePaidAmount(paymentMethod, request.PaidAmount, total);
+
+        var now = DateTime.UtcNow;
+        var sale = new Sale
+        {
+            PaymentMethod = paymentMethod,
+            PaidAmount = request.PaidAmount,
+            Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
+        };
+        var movements = lines
+            .Select((line, i) => new InventoryMovement
+            {
+                ProductId = line.ProductId!.Value,
+                Sale = sale,
+                Type = MovementType.Outbound,
+                Quantity = line.Quantity!.Value,
+                Amount = (int)amounts[i],
+                MovementDate = saleDate,
+                CreatedAt = now,
+                UpdatedAt = now,
+            })
+            .ToList();
+
+        db.Sales.Add(sale);
+        db.InventoryMovements.AddRange(movements);
+        await db.SaveChangesAsync();
+        logger.LogInformation(
+            "Sale {SaleId} created: {SaleDate} {PaymentMethod} {PaidAmount} {Total} {Note} {@Lines}",
+            sale.Id, saleDate, paymentMethod, sale.PaidAmount, total, sale.Note,
+            movements.Select(m => new { m.Id, m.ProductId, m.Quantity, m.Amount }));
+
+        return new SaleResponse(
+            sale.Id, saleDate, paymentMethod, sale.PaidAmount, sale.Note, (int)total,
+            movements.Select(m => new SaleLineResponse(m.Id, m.ProductId, m.Quantity, m.Amount)).ToList());
+    }
+
+    private async Task<Dictionary<int, Product>> GetSellableProductsAsync(List<CreateSaleLineRequest> lines)
+    {
+        var productIds = lines.Select(line => line.ProductId!.Value).ToList();
+        var products = await db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+
+        var seen = new HashSet<int>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            // Written as the frontend sends it; the error handler only lowercases the first letter
+            var field = $"lines[{i}].productId";
+            var productId = lines[i].ProductId!.Value;
+            if (!products.TryGetValue(productId, out var product))
+            {
+                throw new FieldValidationException(field, "El producto no existe.");
+            }
+
+            if (!product.IsActive)
+            {
+                throw new FieldValidationException(field, $"{product.Name} está desactivado y no se puede vender.");
+            }
+
+            if (!seen.Add(productId))
+            {
+                throw new FieldValidationException(field, $"{product.Name} ya está en la venta. Cambie la cantidad en su primera línea.");
+            }
+        }
+
+        return products;
+    }
+
+    private static void ValidatePaidAmount(PaymentMethod paymentMethod, int? paidAmount, long total)
+    {
+        if (paidAmount is null)
+        {
+            return;
+        }
+
+        if (paymentMethod == PaymentMethod.Qr)
+        {
+            throw new FieldValidationException(nameof(CreateSaleRequest.PaidAmount), "Con pago por QR no se registra el monto pagado.");
+        }
+
+        if (paidAmount < total)
+        {
+            throw new FieldValidationException(
+                nameof(CreateSaleRequest.PaidAmount),
+                $"El monto pagado no cubre el total. Faltan {MoneyHelper.Format(total - paidAmount.Value)}.");
+        }
+    }
+}

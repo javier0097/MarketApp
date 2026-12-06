@@ -4,10 +4,10 @@ using MarketApp.Api.Dtos.Responses;
 using MarketApp.Api.Entities;
 using MarketApp.Api.Enums;
 using MarketApp.Api.Exceptions;
+using MarketApp.Api.Helpers;
 using MarketApp.Api.Queries;
 using MarketApp.Api.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
 
 namespace MarketApp.Api.Services;
 
@@ -22,8 +22,8 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
         }
 
         var movementDate = request.MovementDate!.Value;
-        ValidateNotAfterToday(movementDate);
-        ValidateNotOlderThanOneYear(movementDate);
+        MovementDateHelper.ValidateNotAfterToday(movementDate, nameof(CreateInboundMovementRequest.MovementDate));
+        MovementDateHelper.ValidateNotOlderThanOneYear(movementDate, nameof(CreateInboundMovementRequest.MovementDate));
 
         var now = DateTime.UtcNow;
         var movement = new InventoryMovement
@@ -54,11 +54,11 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
             ?? throw new NotFoundException("El ingreso no existe.");
 
         var movementDate = request.MovementDate!.Value;
-        ValidateNotAfterToday(movementDate);
+        MovementDateHelper.ValidateNotAfterToday(movementDate, nameof(UpdateInboundMovementRequest.MovementDate));
         // An old inbound must stay correctable without moving its date
         if (movementDate != movement.MovementDate)
         {
-            ValidateNotOlderThanOneYear(movementDate);
+            MovementDateHelper.ValidateNotOlderThanOneYear(movementDate, nameof(UpdateInboundMovementRequest.MovementDate));
         }
 
         var (oldQuantity, oldAmount, oldMovementDate, oldNote) = (movement.Quantity, movement.Amount, movement.MovementDate, movement.Note);
@@ -111,24 +111,5 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
             .FirstOrDefaultAsync();
 
         return new StockSummaryResponse(stock, lastInbound?.Quantity, lastInbound?.Amount, lastInbound?.MovementDate);
-    }
-
-    private static void ValidateNotAfterToday(DateOnly movementDate)
-    {
-        if (movementDate > DateOnly.FromDateTime(DateTime.Now))
-        {
-            throw new FieldValidationException(nameof(InventoryMovement.MovementDate), "La fecha no puede ser posterior a hoy.");
-        }
-    }
-
-    private static void ValidateNotOlderThanOneYear(DateOnly movementDate)
-    {
-        var earliest = DateOnly.FromDateTime(DateTime.Now).AddYears(-1);
-        if (movementDate < earliest)
-        {
-            throw new FieldValidationException(
-                nameof(InventoryMovement.MovementDate),
-                $"La fecha no puede ser anterior al {earliest.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}.");
-        }
     }
 }
