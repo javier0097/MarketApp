@@ -47,6 +47,9 @@ namespace MarketApp.Api.Data.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("SaleId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
@@ -59,6 +62,8 @@ namespace MarketApp.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
+
+                    b.HasIndex("SaleId");
 
                     b.ToTable("InventoryMovements", t =>
                         {
@@ -111,6 +116,26 @@ namespace MarketApp.Api.Data.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("MarketApp.Api.Entities.Sale", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PaidAmount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PaymentMethod")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sales");
+                });
+
             modelBuilder.Entity("MarketApp.Api.Entities.InventoryMovement", b =>
                 {
                     b.HasOne("MarketApp.Api.Entities.Product", "Product")
@@ -119,7 +144,14 @@ namespace MarketApp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MarketApp.Api.Entities.Sale", "Sale")
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Product");
+
+                    b.Navigation("Sale");
                 });
 #pragma warning restore 612, 618
         }

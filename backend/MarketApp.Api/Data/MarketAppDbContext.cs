@@ -7,6 +7,7 @@ public class MarketAppDbContext(DbContextOptions<MarketAppDbContext> options) : 
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<Sale> Sales => Set<Sale>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -20,6 +21,7 @@ public class MarketAppDbContext(DbContextOptions<MarketAppDbContext> options) : 
         modelBuilder.Entity<InventoryMovement>(movement =>
         {
             movement.HasOne(m => m.Product).WithMany().HasForeignKey(m => m.ProductId).OnDelete(DeleteBehavior.Restrict);
+            movement.HasOne(m => m.Sale).WithMany().HasForeignKey(m => m.SaleId).OnDelete(DeleteBehavior.Restrict);
             movement.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_InventoryMovement_Quantity_Positive", "\"Quantity\" > 0");
