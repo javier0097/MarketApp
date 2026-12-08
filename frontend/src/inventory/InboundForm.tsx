@@ -42,7 +42,7 @@ import {
 } from "../lib/search.ts";
 import InboundEditSummary from "./InboundEditSummary.tsx";
 import InboundSavedAlert, { type SavedInbound } from "./InboundSavedAlert.tsx";
-import ProductPicker from "./ProductPicker.tsx";
+import ProductPicker from "../components/ProductPicker.tsx";
 
 type FieldErrors = Record<string, string[]>;
 

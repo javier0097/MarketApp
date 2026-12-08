@@ -5,6 +5,7 @@ import MovementList from "./inventory/MovementList.tsx";
 import ProductEdit from "./products/ProductEdit.tsx";
 import ProductForm from "./products/ProductForm.tsx";
 import ProductList from "./products/ProductList.tsx";
+import SaleForm from "./sales/SaleForm.tsx";
 
 function App() {
   const editPath = window.location.pathname.match(
@@ -57,6 +58,18 @@ function App() {
           Movimientos de inventario
         </Title>
         <MovementList />
+      </Container>
+    );
+  }
+
+  if (window.location.pathname === "/ventas/registrar") {
+    return (
+      <Container component="main" size="md" py="xl">
+        <title>Registrar venta - MarketApp</title>
+        <Title order={1} mb="lg">
+          Registrar venta
+        </Title>
+        <SaleForm />
       </Container>
     );
   }

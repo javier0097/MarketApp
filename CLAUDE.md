@@ -120,6 +120,7 @@ What a file is comes from React conventions and its folder:
 | What | Recognized by | Example |
 | --- | --- | --- |
 | Screens and their components | one folder per area | `products/ProductForm.tsx` |
+| Component used by more than one area | `components/` | `components/ProductPicker.tsx` |
 | Component | PascalCase, `.tsx` | `ProductForm.tsx` |
 | Hook | `use` prefix | `useNextInternalCode.ts` |
 | API calls | `api/`, one file per resource | `api/products.ts` |
