@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Group,
   NumberInput,
   Stack,
@@ -13,7 +14,7 @@ import { getErrorMessage } from "../api/errors.ts";
 import { getProducts, type ProductWithStockResponse } from "../api/products.ts";
 import { formatDate, oneYearBefore, today } from "../lib/dates.ts";
 import { formatQuantity, stockAfterOutbound } from "../lib/inventory.ts";
-import { formatMoney } from "../lib/money.ts";
+import { formatMoney, toThousandths } from "../lib/money.ts";
 import { lineAmount, saleTotal } from "../lib/sales.ts";
 import { findProductByCode } from "../lib/search.ts";
 import ProductPicker from "../components/ProductPicker.tsx";
@@ -35,6 +36,8 @@ function SaleForm() {
   const [productText, setProductText] = useState("");
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [saleDate, setSaleDate] = useState(() => today());
+  const [qrPayment, setQrPayment] = useState(false);
+  const [paid, setPaid] = useState<number | string>("");
   // A quantity is marked as wrong only once the user leaves it: it is empty for a moment while being replaced
   const [editingQuantityOf, setEditingQuantityOf] = useState<number | null>(
     null,
@@ -51,6 +54,9 @@ function SaleForm() {
         : [{ salePrice: line.product.salePrice, quantity }];
     }),
   );
+  // Positive is the change to give back, negative what is still missing
+  const paymentDifference =
+    paid === "" || total === 0 ? null : toThousandths(Number(paid)) - total;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +107,21 @@ function SaleForm() {
   return (
     <Stack>
       {generalError && <Alert color="red">{generalError}</Alert>}
+      <Stack gap="xs" align="flex-start">
+        <TextInput
+          type="date"
+          label="Fecha"
+          min={oneYearBefore(today())}
+          max={today()}
+          value={saleDate}
+          onChange={(event) => setSaleDate(event.currentTarget.value)}
+        />
+        {saleDate !== "" && saleDate !== today() && (
+          <Text fw={700}>
+            Fecha de la venta: {formatDate(saleDate)} (no es hoy)
+          </Text>
+        )}
+      </Stack>
       <ProductPicker
         products={products}
         text={productText}
@@ -213,23 +234,53 @@ function SaleForm() {
           </Table.Tbody>
         </Table>
       )}
-      <Group justify="space-between" align="flex-end">
-        <TextInput
-          type="date"
-          label="Fecha"
-          min={oneYearBefore(today())}
-          max={today()}
-          value={saleDate}
-          onChange={(event) => setSaleDate(event.currentTarget.value)}
-        />
-        <Text size="xl" fw={700}>
-          Total: {formatMoney(total)}
-        </Text>
-      </Group>
-      {saleDate !== "" && saleDate !== today() && (
-        <Text fw={700}>
-          Fecha de la venta: {formatDate(saleDate)} (no es hoy)
-        </Text>
+      {lines.length > 0 && (
+        <Stack align="flex-start" gap="sm">
+          <Text size="xl" fw={700}>
+            Total: {formatMoney(total)}
+          </Text>
+          <Group align="flex-end">
+            <NumberInput
+              label="Pagó con"
+              w={200}
+              leftSection="Bs"
+              decimalSeparator=","
+              decimalScale={2}
+              allowNegative={false}
+              // More digits than the API accepts: a barcode scanned here must exceed the limit, not be cut down to a valid amount
+              isAllowed={({ value }) => value.split(".")[0].length <= 6}
+              hideControls
+              disabled={qrPayment}
+              value={paid}
+              onChange={setPaid}
+              onBlur={() =>
+                setPaid((current) =>
+                  current === "" ? current : Number(current).toFixed(2),
+                )
+              }
+            />
+            <Checkbox
+              mb={8}
+              label="Pago por QR"
+              checked={qrPayment}
+              onChange={(event) => {
+                setQrPayment(event.currentTarget.checked);
+                setPaid("");
+              }}
+            />
+          </Group>
+          {paymentDifference !== null && (
+            <Text
+              size="lg"
+              fw={700}
+              c={paymentDifference < 0 ? "red" : undefined}
+            >
+              {paymentDifference >= 0
+                ? `Cambio: ${formatMoney(paymentDifference)}`
+                : `Faltan ${formatMoney(-paymentDifference)}`}
+            </Text>
+          )}
+        </Stack>
       )}
     </Stack>
   );
