@@ -8,6 +8,10 @@ export function stockAfterInbound(stock: number, quantity: number): number {
   return stock + quantity;
 }
 
+export function stockAfterOutbound(stock: number, quantity: number): number {
+  return stock - quantity;
+}
+
 export function stockAfterInboundEdit(
   stock: number,
   oldQuantity: number,
