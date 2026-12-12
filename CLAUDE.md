@@ -159,6 +159,10 @@ frontend shows it next to its field; it keeps no message dictionary.
 Keys are the JSON property names (`salePrice`), the same ones the frontend
 sends, so a field is spelled the same way everywhere in the frontend.
 
+The frontend does not validate. The one exception is the quantity of a sale
+line, marked in red as soon as it is left empty or at 0, because more products
+may be added before saving.
+
 Rules and their messages live together: attributes on the request DTOs.
 Rules that need the database (such as a duplicate code) live in the services,
 which throw `FieldValidationException(field, message)`;
@@ -246,8 +250,6 @@ them.
 
 ## Data model
 
-Two tables: `Product` and `InventoryMovement`.
-
 Decisions that are not obvious from the code:
 
 - **Stock is not stored.** It is derived by summing movements. Same for cost.
@@ -261,6 +263,16 @@ Decisions that are not obvious from the code:
   wrong. A `TMV` code is only accepted if it is exactly the next one.
 - **`InventoryMovement.Amount`** is generic — cost on inbound, income on
   outbound. Not nullable; `0` means no money was involved.
+- **A sale is made of its outbounds.** `Sale` stores only the payment method,
+  the amount paid and the note. Its products, total and date come from the
+  outbounds that point to it (`SaleId`).
+- **Each subtotal of a sale is rounded to Bs 0,10**, half up and at least
+  Bs 0,10. The total is never rounded on its own, so the outbounds always add
+  up to what was charged.
+- **A sale can leave the stock negative.** The screen shows it in red but
+  does not block it: the product is already in the customer's hands, so what
+  is wrong is the recorded stock.
+- **Sales cannot be edited or voided** yet.
 - **Two dates per movement:** when it happened (editable) and when it was
   entered (automatic). Retroactive entry must work — when the app is
   unavailable they write on paper and load it later.
@@ -285,6 +297,8 @@ stock field, adjustment movement type.
 - **Explain the approach before writing code**, especially what each piece of
   configuration does and why. Understanding the integration is an explicit
   goal of this project.
+- **Propose the documentation updates a change needs** along with it, and wait
+  for confirmation before writing them.
 - Prefer small, reviewable changes.
 - Do not add libraries, abstractions or layers that the current scope does not
   need.
