@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Box,
   Button,
   Checkbox,
   Group,
@@ -10,8 +11,13 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { getErrorMessage } from "../api/errors.ts";
+import {
+  getErrorMessage,
+  unexpectedErrorMessage,
+  ValidationError,
+} from "../api/errors.ts";
 import { getProducts, type ProductWithStockResponse } from "../api/products.ts";
+import { createSale } from "../api/sales.ts";
 import { formatDate, oneYearBefore, today } from "../lib/dates.ts";
 import { formatQuantity, stockAfterOutbound } from "../lib/inventory.ts";
 import { formatMoney, toThousandths } from "../lib/money.ts";
@@ -24,6 +30,19 @@ type SaleLine = {
   // "" when the field is empty, as NumberInput reports it
   quantity: number | string;
 };
+
+type FieldErrors = Record<string, string[]>;
+
+type SavedSale = {
+  total: number;
+  change: number | null;
+};
+
+const noteMaxLength = 500;
+
+function lineErrorFields(index: number) {
+  return [`lines[${index}].productId`, `lines[${index}].quantity`];
+}
 
 function validQuantity(quantity: number | string): number | null {
   return Number(quantity) >= 1 ? Number(quantity) : null;
@@ -38,13 +57,21 @@ function SaleForm() {
   const [saleDate, setSaleDate] = useState(() => today());
   const [qrPayment, setQrPayment] = useState(false);
   const [paid, setPaid] = useState<number | string>("");
+  const [note, setNote] = useState("");
   // A quantity is marked as wrong only once the user leaves it: it is empty for a moment while being replaced
   const [editingQuantityOf, setEditingQuantityOf] = useState<number | null>(
     null,
   );
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [lastSaved, setLastSaved] = useState<SavedSale | null>(null);
 
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const productInputRef = useRef<HTMLInputElement>(null);
+  const quantityInputRefs = useRef(new Map<number, HTMLInputElement>());
+  const paidInputRef = useRef<HTMLInputElement>(null);
+  const noteInputRef = useRef<HTMLInputElement>(null);
 
   const total = saleTotal(
     lines.flatMap((line) => {
@@ -75,7 +102,21 @@ function SaleForm() {
     return () => controller.abort();
   }, []);
 
+  function clearErrors(isCleared: (field: string) => boolean) {
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([field]) => !isCleared(field)),
+      ),
+    );
+  }
+
+  function clearLineErrors() {
+    clearErrors((field) => field.startsWith("lines") || field === "total");
+  }
+
   function addProduct(product: ProductWithStockResponse) {
+    setLastSaved(null);
+    clearLineErrors();
     setLines((current) => {
       const index = current.findIndex((line) => line.product.id === product.id);
       if (index === -1) {
@@ -90,6 +131,10 @@ function SaleForm() {
   }
 
   function changeQuantity(productId: number, quantity: number | string) {
+    const index = lines.findIndex((line) => line.product.id === productId);
+    clearErrors(
+      (field) => lineErrorFields(index).includes(field) || field === "total",
+    );
     setLines((current) =>
       current.map((line) =>
         line.product.id === productId ? { ...line, quantity } : line,
@@ -98,23 +143,126 @@ function SaleForm() {
   }
 
   function removeLine(productId: number) {
+    clearLineErrors();
     setLines((current) =>
       current.filter((line) => line.product.id !== productId),
     );
     productInputRef.current?.focus();
   }
 
+  function clearSale() {
+    // Focus first: leaving a field makes Mantine's NumberInput emit its old value again,
+    // which would undo the clearing below if it came after it
+    productInputRef.current?.focus();
+    setLines([]);
+    setQrPayment(false);
+    setPaid("");
+    setNote("");
+    setErrors({});
+  }
+
+  function showFieldErrors(fieldErrors: FieldErrors) {
+    setErrors(fieldErrors);
+
+    const shownFields = [
+      "saleDate",
+      "total",
+      "paidAmount",
+      "note",
+      ...lines.flatMap((_, index) => lineErrorFields(index)),
+    ];
+    const notShown = Object.entries(fieldErrors)
+      .filter(([field]) => !shownFields.includes(field))
+      .flatMap(([, messages]) => messages);
+    if (notShown.length > 0 || Object.keys(fieldErrors).length === 0) {
+      setGeneralError(
+        notShown.length > 0 ? notShown.join(" ") : unexpectedErrorMessage,
+      );
+    }
+
+    // In screen order, so focus goes to the first field with an error
+    const firstLineWithError = lines.find((_, index) =>
+      lineErrorFields(index).some((field) => fieldErrors[field]),
+    );
+    if (fieldErrors.saleDate) {
+      dateInputRef.current?.focus();
+    } else if (firstLineWithError) {
+      quantityInputRefs.current.get(firstLineWithError.product.id)?.focus();
+    } else if (fieldErrors.paidAmount) {
+      paidInputRef.current?.focus();
+    } else if (fieldErrors.note) {
+      noteInputRef.current?.focus();
+    }
+  }
+
+  async function saveSale() {
+    if (saving) {
+      return;
+    }
+
+    setGeneralError(null);
+    setLastSaved(null);
+    setSaving(true);
+    try {
+      const sale = await createSale({
+        saleDate: saleDate === "" ? null : saleDate,
+        paymentMethod: qrPayment ? "Qr" : "Cash",
+        paidAmount: paid === "" ? null : toThousandths(Number(paid)),
+        note,
+        lines: lines.map((line) => ({
+          productId: line.product.id,
+          quantity: line.quantity === "" ? null : Number(line.quantity),
+        })),
+      });
+      setLastSaved({
+        total: sale.total,
+        change: sale.paidAmount === null ? null : sale.paidAmount - sale.total,
+      });
+      clearSale();
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        showFieldErrors(error.errors);
+      } else {
+        setGeneralError(getErrorMessage(error));
+      }
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    // The stock shown for the next sale must include the one just saved
+    try {
+      setProducts(await getProducts());
+    } catch (error) {
+      setGeneralError(getErrorMessage(error));
+    }
+  }
+
   return (
     <Stack>
       {generalError && <Alert color="red">{generalError}</Alert>}
+      {lastSaved && (
+        <Alert color="green" title="Venta registrada">
+          <Text size="lg" fw={700}>
+            Total: {formatMoney(lastSaved.total)}
+            {lastSaved.change !== null &&
+              ` · Cambio: ${formatMoney(lastSaved.change)}`}
+          </Text>
+        </Alert>
+      )}
       <Stack gap="xs" align="flex-start">
         <TextInput
+          ref={dateInputRef}
           type="date"
           label="Fecha"
           min={oneYearBefore(today())}
           max={today()}
           value={saleDate}
-          onChange={(event) => setSaleDate(event.currentTarget.value)}
+          onChange={(event) => {
+            setSaleDate(event.currentTarget.value);
+            clearErrors((field) => field === "saleDate");
+          }}
+          error={errors.saleDate?.[0]}
         />
         {saleDate !== "" && saleDate !== today() && (
           <Text fw={700}>
@@ -122,21 +270,30 @@ function SaleForm() {
           </Text>
         )}
       </Stack>
-      <ProductPicker
-        products={products}
-        text={productText}
-        product={null}
-        onChange={(text, picked) => {
-          const product = picked ?? findProductByCode(products, text);
-          if (product) {
-            addProduct(product);
-          } else {
-            setProductText(text);
-          }
-        }}
-        onPick={() => productInputRef.current?.focus()}
-        inputRef={productInputRef}
-      />
+      <Group align="flex-end" wrap="nowrap">
+        <Box flex={1}>
+          <ProductPicker
+            products={products}
+            text={productText}
+            product={null}
+            onChange={(text, picked) => {
+              const product = picked ?? findProductByCode(products, text);
+              if (product) {
+                addProduct(product);
+              } else {
+                setProductText(text);
+              }
+            }}
+            onPick={() => productInputRef.current?.focus()}
+            inputRef={productInputRef}
+          />
+        </Box>
+        {lines.length > 0 && (
+          <Button variant="subtle" color="red" onClick={clearSale}>
+            Vaciar venta
+          </Button>
+        )}
+      </Group>
       {lines.length === 0 ? (
         <Text c="dimmed">
           Escanee o busque un producto para agregarlo a la venta.
@@ -147,22 +304,27 @@ function SaleForm() {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Producto</Table.Th>
-              <Table.Th w={120}>Cantidad</Table.Th>
+              <Table.Th w={80}>Cantidad</Table.Th>
               <Table.Th w={130} ta="right">
                 Precio unitario
               </Table.Th>
               <Table.Th w={110} ta="right">
                 Subtotal
               </Table.Th>
-              <Table.Th w={150} pl="lg">
+              <Table.Th w={120} pl="lg">
                 Stock
               </Table.Th>
-              <Table.Th w={90} />
+              <Table.Th w={72} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {lines.map((line) => {
+            {lines.map((line, index) => {
               const quantity = validQuantity(line.quantity);
+              const [productField, quantityField] = lineErrorFields(index);
+              const lineErrors = [
+                ...(errors[productField] ?? []),
+                ...(errors[quantityField] ?? []),
+              ];
               const stockAfter =
                 quantity === null
                   ? null
@@ -176,11 +338,23 @@ function SaleForm() {
                     <Text size="xs" c="dimmed">
                       {line.product.code}
                     </Text>
+                    {lineErrors.map((message) => (
+                      <Text key={message} size="sm" c="red">
+                        {message}
+                      </Text>
+                    ))}
                   </Table.Td>
                   <Table.Td>
                     <NumberInput
+                      ref={(input) => {
+                        if (input) {
+                          quantityInputRefs.current.set(line.product.id, input);
+                        } else {
+                          quantityInputRefs.current.delete(line.product.id);
+                        }
+                      }}
                       aria-label={`Cantidad de ${line.product.name}`}
-                      w={100}
+                      w={60}
                       allowDecimal={false}
                       allowNegative={false}
                       // Beyond 9 digits the value no longer fits the API's integer
@@ -193,8 +367,9 @@ function SaleForm() {
                       onFocus={() => setEditingQuantityOf(line.product.id)}
                       onBlur={() => setEditingQuantityOf(null)}
                       error={
-                        quantity === null &&
-                        editingQuantityOf !== line.product.id
+                        errors[quantityField] !== undefined ||
+                        (quantity === null &&
+                          editingQuantityOf !== line.product.id)
                       }
                     />
                   </Table.Td>
@@ -236,11 +411,19 @@ function SaleForm() {
       )}
       {lines.length > 0 && (
         <Stack align="flex-start" gap="sm">
-          <Text size="xl" fw={700}>
-            Total: {formatMoney(total)}
-          </Text>
-          <Group align="flex-end">
+          <div>
+            <Text size="xl" fw={700}>
+              Total: {formatMoney(total)}
+            </Text>
+            {errors.total && (
+              <Text size="sm" c="red">
+                {errors.total[0]}
+              </Text>
+            )}
+          </div>
+          <Group align="flex-start">
             <NumberInput
+              ref={paidInputRef}
               label="Pagó con"
               w={200}
               leftSection="Bs"
@@ -252,20 +435,25 @@ function SaleForm() {
               hideControls
               disabled={qrPayment}
               value={paid}
-              onChange={setPaid}
+              onChange={(value) => {
+                setPaid(value);
+                clearErrors((field) => field === "paidAmount");
+              }}
               onBlur={() =>
                 setPaid((current) =>
                   current === "" ? current : Number(current).toFixed(2),
                 )
               }
+              error={errors.paidAmount?.[0]}
             />
             <Checkbox
-              mb={8}
+              mt={34}
               label="Pago por QR"
               checked={qrPayment}
               onChange={(event) => {
                 setQrPayment(event.currentTarget.checked);
                 setPaid("");
+                clearErrors((field) => field === "paidAmount");
               }}
             />
           </Group>
@@ -280,6 +468,22 @@ function SaleForm() {
                 : `Faltan ${formatMoney(-paymentDifference)}`}
             </Text>
           )}
+          <TextInput
+            ref={noteInputRef}
+            label="Nota"
+            w="100%"
+            value={note}
+            onChange={(event) => {
+              setNote(event.currentTarget.value);
+              clearErrors((field) => field === "note");
+            }}
+            description={`${note.length}/${noteMaxLength}`}
+            inputWrapperOrder={["label", "input", "description", "error"]}
+            error={errors.note?.[0]}
+          />
+          <Button onClick={saveSale} loading={saving}>
+            Guardar venta
+          </Button>
         </Stack>
       )}
     </Stack>
