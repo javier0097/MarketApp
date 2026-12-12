@@ -17,13 +17,14 @@ import {
   ValidationError,
 } from "../api/errors.ts";
 import { getProducts, type ProductWithStockResponse } from "../api/products.ts";
-import { createSale } from "../api/sales.ts";
+import { createSale, type SaleResponse } from "../api/sales.ts";
 import { formatDate, oneYearBefore, today } from "../lib/dates.ts";
 import { formatQuantity, stockAfterOutbound } from "../lib/inventory.ts";
 import { formatMoney, toThousandths } from "../lib/money.ts";
 import { lineAmount, saleTotal } from "../lib/sales.ts";
 import { findProductByCode } from "../lib/search.ts";
 import ProductPicker from "../components/ProductPicker.tsx";
+import SaleSavedAlert from "./SaleSavedAlert.tsx";
 
 type SaleLine = {
   product: ProductWithStockResponse;
@@ -32,11 +33,6 @@ type SaleLine = {
 };
 
 type FieldErrors = Record<string, string[]>;
-
-type SavedSale = {
-  total: number;
-  change: number | null;
-};
 
 const noteMaxLength = 500;
 
@@ -65,7 +61,7 @@ function SaleForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [lastSaved, setLastSaved] = useState<SavedSale | null>(null);
+  const [lastSaved, setLastSaved] = useState<SaleResponse | null>(null);
 
   const dateInputRef = useRef<HTMLInputElement>(null);
   const productInputRef = useRef<HTMLInputElement>(null);
@@ -214,10 +210,7 @@ function SaleForm() {
           quantity: line.quantity === "" ? null : Number(line.quantity),
         })),
       });
-      setLastSaved({
-        total: sale.total,
-        change: sale.paidAmount === null ? null : sale.paidAmount - sale.total,
-      });
+      setLastSaved(sale);
       clearSale();
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -241,15 +234,7 @@ function SaleForm() {
   return (
     <Stack>
       {generalError && <Alert color="red">{generalError}</Alert>}
-      {lastSaved && (
-        <Alert color="green" title="Venta registrada">
-          <Text size="lg" fw={700}>
-            Total: {formatMoney(lastSaved.total)}
-            {lastSaved.change !== null &&
-              ` · Cambio: ${formatMoney(lastSaved.change)}`}
-          </Text>
-        </Alert>
-      )}
+      {lastSaved && <SaleSavedAlert sale={lastSaved} />}
       <Stack gap="xs" align="flex-start">
         <TextInput
           ref={dateInputRef}
