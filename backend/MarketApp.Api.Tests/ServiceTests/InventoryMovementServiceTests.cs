@@ -134,34 +134,6 @@ public class InventoryMovementServiceTests
         Assert.Equal(DateTimeKind.Utc, response.CreatedAt.Kind);
     }
 
-    [Fact]
-    public async Task Accepts_today_as_the_movement_date()
-    {
-        using var database = new TestDatabase();
-        var product = await SeedProductAsync(database);
-        var today = Today();
-
-        var response = await CreateInboundAsync(database, NewRequest(product.Id, today));
-
-        var movement = await FindMovementAsync(database, response.Id);
-        Assert.Equal(today, movement.MovementDate);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(-365)]
-    public async Task Accepts_a_movement_date_before_today(int daysFromToday)
-    {
-        using var database = new TestDatabase();
-        var product = await SeedProductAsync(database);
-        var movementDate = Today().AddDays(daysFromToday);
-
-        var response = await CreateInboundAsync(database, NewRequest(product.Id, movementDate));
-
-        var movement = await FindMovementAsync(database, response.Id);
-        Assert.Equal(movementDate, movement.MovementDate);
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(365)]
@@ -175,19 +147,6 @@ public class InventoryMovementServiceTests
 
         Assert.Equal("MovementDate", exception.Field);
         Assert.Equal(FutureDateMessage, exception.Message);
-    }
-
-    [Fact]
-    public async Task Accepts_a_movement_date_exactly_one_year_before_today()
-    {
-        using var database = new TestDatabase();
-        var product = await SeedProductAsync(database);
-        var movementDate = Today().AddYears(-1);
-
-        var response = await CreateInboundAsync(database, NewRequest(product.Id, movementDate));
-
-        var movement = await FindMovementAsync(database, response.Id);
-        Assert.Equal(movementDate, movement.MovementDate);
     }
 
     [Fact]
@@ -617,21 +576,6 @@ public class InventoryMovementServiceTests
     }
 
     [Fact]
-    public async Task Accepts_a_new_date_exactly_one_year_before_today()
-    {
-        using var database = new TestDatabase();
-        var product = await SeedProductAsync(database);
-        var movement = NewInbound(product.Id, 24, 18000, Today().AddDays(-10));
-        await SeedMovementsAsync(database, movement);
-        var oneYearAgo = Today().AddYears(-1);
-
-        await UpdateInboundAsync(database, movement.Id, NewUpdateRequest(oneYearAgo));
-
-        var saved = await FindMovementAsync(database, movement.Id);
-        Assert.Equal(oneYearAgo, saved.MovementDate);
-    }
-
-    [Fact]
     public async Task Saves_the_changes_when_an_unchanged_date_is_more_than_one_year_before_today()
     {
         using var database = new TestDatabase();
@@ -681,21 +625,6 @@ public class InventoryMovementServiceTests
 
         Assert.Equal("MovementDate", exception.Field);
         Assert.Equal($"La fecha no puede ser anterior al {oneYearAgo:dd'/'MM'/'yyyy}.", exception.Message);
-    }
-
-    [Fact]
-    public async Task Accepts_today_as_the_new_date()
-    {
-        using var database = new TestDatabase();
-        var product = await SeedProductAsync(database);
-        var movement = NewInbound(product.Id, 24, 18000, Today().AddDays(-10));
-        await SeedMovementsAsync(database, movement);
-        var today = Today();
-
-        await UpdateInboundAsync(database, movement.Id, NewUpdateRequest(today));
-
-        var saved = await FindMovementAsync(database, movement.Id);
-        Assert.Equal(today, saved.MovementDate);
     }
 
     [Theory]

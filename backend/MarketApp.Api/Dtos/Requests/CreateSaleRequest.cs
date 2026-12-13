@@ -12,7 +12,7 @@ public record CreateSaleRequest
     [EnumDataType(typeof(PaymentMethod), ErrorMessage = "Indique el medio de pago.")]
     public PaymentMethod? PaymentMethod { get; init; }
 
-    [Range(1, 99999990, ErrorMessage = "El monto pagado debe estar entre Bs 0,01 y Bs 99.999,99.")]
+    [Range(10, 99999990, ErrorMessage = "El monto pagado debe estar entre Bs 0,01 y Bs 99.999,99.")]
     public int? PaidAmount { get; init; }
 
     [MaxLength(500, ErrorMessage = "La nota no puede tener más de 500 caracteres.")]
