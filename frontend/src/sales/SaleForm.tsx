@@ -36,6 +36,8 @@ type FieldErrors = Record<string, string[]>;
 
 const noteMaxLength = 500;
 
+const totalErrorFields = ["total", "paidAmount"];
+
 function lineErrorFields(index: number) {
   return [`lines[${index}].productId`, `lines[${index}].quantity`];
 }
@@ -80,6 +82,7 @@ function SaleForm() {
   // Positive is the change to give back, negative what is still missing
   const paymentDifference =
     paid === "" || total === 0 ? null : toThousandths(Number(paid)) - total;
+  const paymentMissing = paymentDifference !== null && paymentDifference < 0;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -107,7 +110,9 @@ function SaleForm() {
   }
 
   function clearLineErrors() {
-    clearErrors((field) => field.startsWith("lines") || field === "total");
+    clearErrors(
+      (field) => field.startsWith("lines") || totalErrorFields.includes(field),
+    );
   }
 
   function addProduct(product: ProductWithStockResponse) {
@@ -129,7 +134,9 @@ function SaleForm() {
   function changeQuantity(productId: number, quantity: number | string) {
     const index = lines.findIndex((line) => line.product.id === productId);
     clearErrors(
-      (field) => lineErrorFields(index).includes(field) || field === "total",
+      (field) =>
+        lineErrorFields(index).includes(field) ||
+        totalErrorFields.includes(field),
     );
     setLines((current) =>
       current.map((line) =>
@@ -139,6 +146,12 @@ function SaleForm() {
   }
 
   function removeLine(productId: number) {
+    // With no products the payment and the note are hidden, so they would reach the next sale unnoticed
+    if (lines.length === 1) {
+      clearSale();
+      return;
+    }
+
     clearLineErrors();
     setLines((current) =>
       current.filter((line) => line.product.id !== productId),
@@ -429,7 +442,9 @@ function SaleForm() {
                   current === "" ? current : Number(current).toFixed(2),
                 )
               }
-              error={errors.paidAmount?.[0]}
+              error={
+                errors.paidAmount && (paymentMissing || errors.paidAmount[0])
+              }
             />
             <Checkbox
               mt={34}
@@ -442,17 +457,14 @@ function SaleForm() {
               }}
             />
           </Group>
-          {paymentDifference !== null && (
-            <Text
-              size="lg"
-              fw={700}
-              c={paymentDifference < 0 ? "red" : undefined}
-            >
-              {paymentDifference >= 0
-                ? `Cambio: ${formatMoney(paymentDifference)}`
-                : `Faltan ${formatMoney(-paymentDifference)}`}
-            </Text>
-          )}
+          {paymentDifference !== null &&
+            (paymentMissing || !errors.paidAmount) && (
+              <Text size="lg" fw={700} c={paymentMissing ? "red" : undefined}>
+                {paymentMissing
+                  ? `Faltan ${formatMoney(-paymentDifference)}`
+                  : `Cambio: ${formatMoney(paymentDifference)}`}
+              </Text>
+            )}
           <TextInput
             ref={noteInputRef}
             label="Nota"
