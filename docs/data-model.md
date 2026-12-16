@@ -1,8 +1,7 @@
 # Data model
 
-Two tables: `Products` and `InventoryMovements`. The entities live in
-`backend/MarketApp.Api/Entities/`, the enum in `Enums/` and the mapping in
-`Data/MarketAppDbContext.cs`.
+The entities live in `backend/MarketApp.Api/Entities/`, the enums in `Enums/`
+and the mapping in `Data/MarketAppDbContext.cs`.
 
 ## Product
 
@@ -23,15 +22,26 @@ Two tables: `Products` and `InventoryMovements`. The entities live in
 | --- | --- | --- |
 | `Id` | `int` | Auto-increment |
 | `ProductId` | `int` | Foreign key to `Product`, indexed |
+| `SaleId` | `int?` | Foreign key to `Sale`, indexed. Only on the outbounds of a sale |
 | `Type` | `MovementType` | `Inbound = 1`, `Outbound = 2`, stored as an integer |
 | `Quantity` | `int` | Units, always greater than 0 |
 | `Amount` | `int` | Thousandths of a boliviano, never negative. Cost on inbound, income on outbound, `0` when no money was involved |
 | `MovementDate` | `DateOnly` | Calendar date, no time. When it happened; the user can edit it |
 | `CreatedAt` | `DateTime` | UTC. When it was entered |
+| `UpdatedAt` | `DateTime` | UTC. When it was last edited; equal to `CreatedAt` until then |
 | `CreatedById` | `int?` | Null until authentication exists |
 | `Note` | `string?` | |
 | `IsVoided` | `bool` | `true` when the movement was cancelled |
 | `VoidReason` | `string?` | Why it was voided |
+
+## Sale
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `Id` | `int` | Auto-increment |
+| `PaymentMethod` | `PaymentMethod?` | `Cash = 1`, `Qr = 2`, stored as an integer. Null only on the sales recorded before this table existed |
+| `PaidAmount` | `int?` | Thousandths of a boliviano. What the customer handed over in cash. Null with QR, or when it was left empty |
+| `Note` | `string?` | For cases such as a mixed payment |
 
 ## Decisions
 
@@ -55,6 +65,29 @@ different keyboard layout than the computer types it as another character.
 The fixed width keeps alphabetical order equal to numeric order, which is how
 the next code is found. A `TMV` code is only accepted if it is exactly the next
 one, so a hand-typed one cannot break the sequence.
+
+**A sale is made of its outbounds.** One outbound per product, all with the
+sale's date. The products, the total and the date are read from them, so a
+sale can never disagree with the stock or the income it produced.
+
+**Each subtotal is rounded to Bs 0,10**, the smallest coin, half up and at
+least Bs 0,10. Rounding only the total would leave outbounds that do not add
+up to what was charged.
+
+**The unit price of a sale is not stored.** `Amount` keeps what was charged,
+so a later price change does not alter past sales. `Amount / Quantity` gives
+the unit price, exact when the price is a multiple of Bs 0,10 and approximate
+otherwise, because of the rounding.
+
+**The amount paid is optional and only for cash.** It is stored as entered
+and never below the total; the change is calculated from it. A QR payment is
+always for the exact total.
+
+**A sale can leave the stock negative.** The product is already in the
+customer's hands, so what is wrong is the recorded stock, and refusing the
+sale would lose the record of it.
+
+**Sales cannot be edited or voided** yet.
 
 **Quantity is always positive.** Whether it adds or subtracts stock is given
 by `Type`, so a sign can never be wrong.

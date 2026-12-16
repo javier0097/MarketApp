@@ -81,6 +81,10 @@ expected. They stay as a separate check, done at the end.
   (`.claude/test-writer.settings.json`, `.claude/qa-tester.settings.json`),
   which skips every `CLAUDE.md`. The agents' own `omitClaudeMd` is not enough:
   Claude Code ignores it when an agent runs as the main session (`--agent`).
+- Both settings files also set `includeGitInstructions` to `false`:
+  otherwise Claude Code adds the branch, the changed files and the last
+  commit titles to the context at startup, and those describe the
+  implementation.
 - The test-writer can read, edit and create test files only. A PreToolUse hook
   (`scripts/hooks/test-files-only.mjs`, set up in
   `.claude/test-writer.settings.json`) runs before every Read, Edit and Write

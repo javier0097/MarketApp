@@ -1,0 +1,41 @@
+import { request } from "./request.ts";
+
+export type PaymentMethod = "Cash" | "Qr";
+
+export type CreateSaleLineRequest = {
+  productId: number;
+  quantity: number | null;
+};
+
+export type CreateSaleRequest = {
+  saleDate: string | null;
+  paymentMethod: PaymentMethod;
+  paidAmount: number | null;
+  note: string;
+  lines: CreateSaleLineRequest[];
+};
+
+export type SaleLineResponse = {
+  movementId: number;
+  productId: number;
+  quantity: number;
+  amount: number;
+};
+
+export type SaleResponse = {
+  id: number;
+  saleDate: string;
+  paymentMethod: PaymentMethod;
+  paidAmount: number | null;
+  note: string | null;
+  total: number;
+  lines: SaleLineResponse[];
+};
+
+export function createSale(sale: CreateSaleRequest): Promise<SaleResponse> {
+  return request("/api/sales", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(sale),
+  });
+}

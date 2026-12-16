@@ -14,17 +14,17 @@ import {
   toSearchWords,
 } from "../lib/search.ts";
 
-type ProductPickerProps = {
-  products: ProductResponse[] | null;
+type ProductPickerProps<T extends ProductResponse> = {
+  products: T[] | null;
   text: string;
-  product: ProductResponse | null;
-  onChange: (text: string, picked: ProductResponse | null) => void;
+  product: T | null;
+  onChange: (text: string, picked: T | null) => void;
   onPick: () => void;
   error?: string;
   inputRef: Ref<HTMLInputElement>;
 };
 
-function ProductPicker({
+function ProductPicker<T extends ProductResponse>({
   products,
   text,
   product,
@@ -32,7 +32,7 @@ function ProductPicker({
   onPick,
   error,
   inputRef,
-}: ProductPickerProps) {
+}: ProductPickerProps<T>) {
   const combobox = useCombobox();
   const { selectFirstOption } = combobox;
   const search = text.trim();
