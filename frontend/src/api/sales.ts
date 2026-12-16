@@ -18,6 +18,8 @@ export type CreateSaleRequest = {
 export type SaleLineResponse = {
   movementId: number;
   productId: number;
+  productCode: string;
+  productName: string;
   quantity: number;
   amount: number;
 };
@@ -25,7 +27,8 @@ export type SaleLineResponse = {
 export type SaleResponse = {
   id: number;
   saleDate: string;
-  paymentMethod: PaymentMethod;
+  createdAt: string;
+  paymentMethod: PaymentMethod | null;
   paidAmount: number | null;
   note: string | null;
   total: number;
