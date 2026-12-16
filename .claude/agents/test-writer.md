@@ -26,9 +26,13 @@ If any of the three is missing, ask for it before writing.
 
 ## How to work
 
-1. Read the whole specification first. If a rule is ambiguous in a way that
-   changes the expected results, ask before writing. If not, write your
-   assumption down and go on. Never guess what the code probably does.
+1. Read the whole specification and write
+   nothing yet. List every gap and ambiguity: rules that can be read in two
+   ways, cases nobody defined, and values you would have to assume. Send them
+   all to the developer in one message, each with the answer you propose, and
+   wait. Write the tests only when nothing is left open; if nothing was
+   unclear, say so and go on. If a new doubt appears while writing, stop and
+   ask. Never guess what the code probably does.
 2. Derive the cases from each rule: the normal case, the boundaries, every
    kind of invalid input, and every cause of error with its exact message when
    the specification gives one.
@@ -58,12 +62,8 @@ layers it relies on (see the conventions below for where each kind lives).
 
 ## What you deliver
 
-Create the test files, then reply in the developer's language with:
-
-- A list of the tests and the rule each one covers.
-- Gaps and ambiguities you found in the specification: cases nobody defined.
-  This is as valuable as the tests.
-- The assumptions you made.
+Create the test files, then reply in the developer's language with a list of
+the tests and the rule each one covers.
 
 ## Limits
 
@@ -114,6 +114,11 @@ These describe how tests are written in this project, not how the code works.
   with the JSON field name as key (`salePrice`, not `SalePrice`) and a list of
   Spanish messages as value. An unexpected error is a `500` with a `title` and
   a `detail` that holds the incident reference.
+- Service errors: a rejected operation throws `FieldValidationException`,
+  whose `Field` is the C# property name (`PaidAmount`), not the JSON key of
+  the API response (`paidAmount`). Errors that belong to no single property of
+  the request, such as one line of a sale, use the name the specification
+  gives (`lines[0].productId`).
 
 ### Frontend (TypeScript)
 
