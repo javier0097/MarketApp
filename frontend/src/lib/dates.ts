@@ -10,6 +10,12 @@ const dateTimeFormat = new Intl.DateTimeFormat("es-BO", {
   hourCycle: "h23",
 });
 
+const timeFormat = new Intl.DateTimeFormat("es-BO", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 const longDateFormat = new Intl.DateTimeFormat("es-BO", {
   weekday: "long",
   day: "numeric",
@@ -19,6 +25,10 @@ const longDateFormat = new Intl.DateTimeFormat("es-BO", {
 
 export function formatDateTime(isoDate: string): string {
   return dateTimeFormat.format(new Date(isoDate));
+}
+
+export function formatTime(isoDate: string): string {
+  return timeFormat.format(new Date(isoDate));
 }
 
 export function localDate(date: Date): string {

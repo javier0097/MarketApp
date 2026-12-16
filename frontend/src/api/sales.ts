@@ -35,6 +35,13 @@ export type SaleResponse = {
   lines: SaleLineResponse[];
 };
 
+export function getSales(
+  date: string,
+  signal?: AbortSignal,
+): Promise<SaleResponse[]> {
+  return request(`/api/sales?date=${date}`, { signal });
+}
+
 export function createSale(sale: CreateSaleRequest): Promise<SaleResponse> {
   return request("/api/sales", {
     method: "POST",
