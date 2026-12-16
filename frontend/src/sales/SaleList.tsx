@@ -51,28 +51,45 @@ function SaleList() {
         ? "La fecha no puede ser posterior a hoy."
         : undefined;
 
+  const current = loaded?.date === selectedDate ? loaded : null;
+  const sales = current !== null && "sales" in current ? current.sales : [];
+
   return (
     <Stack gap="lg">
-      <TextInput
-        type="date"
-        label="Fecha de la venta"
-        max={today()}
-        value={dateText}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          setDateText(value);
-          if (value !== "" && value <= today()) {
-            setSelectedDate(value);
-          }
-        }}
-        error={dateError}
-        w={220}
-      />
-      {loaded === null || loaded.date !== selectedDate ? (
+      <Group justify="space-between" align="flex-end">
+        <TextInput
+          type="date"
+          label="Fecha de la venta"
+          max={today()}
+          value={dateText}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setDateText(value);
+            if (value !== "" && value <= today()) {
+              setSelectedDate(value);
+            }
+          }}
+          error={dateError}
+          w={220}
+        />
+        {sales.length > 0 && (
+          <Text size="sm">
+            {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
+            {formatShortDate(selectedDate)} ·{" "}
+            <Text span inherit fw={700}>
+              Total vendido:{" "}
+              {formatMoney(
+                sales.reduce((total, sale) => total + sale.total, 0),
+              )}
+            </Text>
+          </Text>
+        )}
+      </Group>
+      {current === null ? (
         <Loader />
-      ) : "error" in loaded ? (
-        <Alert color="red">{loaded.error}</Alert>
-      ) : loaded.sales.length === 0 ? (
+      ) : "error" in current ? (
+        <Alert color="red">{current.error}</Alert>
+      ) : sales.length === 0 ? (
         selectedDate === today() ? (
           <Stack gap="md" align="flex-start">
             <Text>
@@ -87,17 +104,7 @@ function SaleList() {
           <Text>No hay ventas en la fecha elegida.</Text>
         )
       ) : (
-        <>
-          <Text size="sm">
-            {loaded.sales.length}{" "}
-            {loaded.sales.length === 1 ? "venta" : "ventas"} el{" "}
-            {formatShortDate(selectedDate)} · Total vendido:{" "}
-            {formatMoney(
-              loaded.sales.reduce((total, sale) => total + sale.total, 0),
-            )}
-          </Text>
-          <SaleTable sales={loaded.sales} />
-        </>
+        <SaleTable sales={sales} />
       )}
     </Stack>
   );
