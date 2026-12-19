@@ -24,7 +24,7 @@ export function paymentText({
   paidAmount,
 }: Pick<SaleResponse, "paymentMethod" | "paidAmount">): string {
   if (paymentMethod === "Qr") {
-    return "Pago por QR";
+    return "Pagó por QR";
   }
   if (paymentMethod === "Cash") {
     return paidAmount === null

@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDateTime,
   formatShortDate,
+  formatTime,
   localDate,
   oneYearBefore,
   today,
@@ -76,6 +77,32 @@ describe("formatDateTime in another time zone", () => {
     const result = formatDateTime("2026-11-08T22:05:30.1234567Z");
 
     expect(result).toBe("09/11/2026, 07:05");
+  });
+});
+
+describe("formatTime in America/La_Paz", () => {
+  it("Formats_a_utc_date_as_the_local_hours_and_minutes", () => {
+    const result = formatTime("2026-11-08T22:05:30.1234567Z");
+
+    expect(result).toBe("18:05");
+  });
+
+  it("Pads_the_hour_and_the_minute_with_a_leading_zero", () => {
+    const result = formatTime("2026-11-08T13:07:00Z");
+
+    expect(result).toBe("09:07");
+  });
+
+  it("Shows_midnight_as_00_00", () => {
+    const result = formatTime("2026-11-09T04:00:00Z");
+
+    expect(result).toBe("00:00");
+  });
+
+  it("Shows_only_the_local_time_when_the_local_day_is_still_the_day_before", () => {
+    const result = formatTime("2026-11-09T02:30:00Z");
+
+    expect(result).toBe("22:30");
   });
 });
 

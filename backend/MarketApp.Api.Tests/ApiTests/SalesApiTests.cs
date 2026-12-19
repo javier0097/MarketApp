@@ -29,6 +29,7 @@ public class SalesApiTests
     private const string FutureDateMessage = "La fecha no puede ser posterior a hoy.";
     private const string QrWithPaidAmountMessage = "Con pago por QR no se registra el monto pagado.";
     private const string TotalAboveMaximumMessage = "El total de la venta no puede superar Bs 99.999,99.";
+    private const string DateRequiredMessage = "Indique la fecha.";
 
     private const string Note = "Cliente frecuente";
 
@@ -399,6 +400,139 @@ public class SalesApiTests
         Assert.Equal(0, movements);
     }
 
+    // ---------- GET /api/sales?date= ----------
+
+    [Fact]
+    public async Task List_returns_200_with_the_fields_of_a_sale_of_the_requested_date()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var milk = await CreateProductAsync(client, "TMV00001", "Leche entera 1 L", 6500);
+        var oil = await CreateProductAsync(client, "TMV00002", "Aceite Fino 1 L", 1250);
+        var before = DateTime.UtcNow;
+        var created = await CreateSaleAsync(
+            client, NewSale([Line(milk, 2), Line(oil, 3)], paidAmount: 20000, note: Note));
+        var after = DateTime.UtcNow;
+
+        using var response = await GetSalesAsync(client, YesterdayText());
+        var body = await response.Content.ReadFromJsonAsync<List<ListedSaleBody>>(
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var sale = Assert.Single(body);
+        Assert.Equal(created.Id, sale.Id);
+        Assert.Equal(Yesterday(), sale.SaleDate);
+        Assert.InRange(sale.CreatedAt, before, after);
+        Assert.Equal("Cash", sale.PaymentMethod);
+        Assert.Equal(20000, sale.PaidAmount);
+        Assert.Equal(Note, sale.Note);
+        Assert.Equal(16800, sale.Total);
+        Assert.Equal(2, sale.Lines.Length);
+        var milkLine = Assert.Single(sale.Lines, line => line.ProductId == milk);
+        Assert.Equal(created.Lines.Single(line => line.ProductId == milk).MovementId, milkLine.MovementId);
+        Assert.Equal("TMV00001", milkLine.ProductCode);
+        Assert.Equal("Leche entera 1 L", milkLine.ProductName);
+        Assert.Equal(2, milkLine.Quantity);
+        Assert.Equal(13000, milkLine.Amount);
+        var oilLine = Assert.Single(sale.Lines, line => line.ProductId == oil);
+        Assert.Equal(created.Lines.Single(line => line.ProductId == oil).MovementId, oilLine.MovementId);
+        Assert.Equal("TMV00002", oilLine.ProductCode);
+        Assert.Equal("Aceite Fino 1 L", oilLine.ProductName);
+        Assert.Equal(3, oilLine.Quantity);
+        Assert.Equal(3800, oilLine.Amount);
+    }
+
+    [Fact]
+    public async Task List_returns_200_with_an_empty_list_when_no_sale_has_the_requested_date()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var milk = await CreateProductAsync(client, "TMV00001", "Leche entera 1 L", 6500);
+        await CreateSaleAsync(client, NewSale([Line(milk)]));
+        var dayBefore = Yesterday().AddDays(-1).ToString("yyyy-MM-dd");
+
+        using var response = await GetSalesAsync(client, dayBefore);
+        var body = await response.Content.ReadFromJsonAsync<List<ListedSaleBody>>(
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Empty(body);
+    }
+
+    [Fact]
+    public async Task List_sends_the_sale_date_as_year_month_day()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var milk = await CreateProductAsync(client, "TMV00001", "Leche entera 1 L", 6500);
+        await CreateSaleAsync(client, NewSale([Line(milk)]));
+
+        var sale = await GetSingleSaleJsonAsync(client, YesterdayText());
+
+        Assert.Equal(YesterdayText(), sale.GetProperty("saleDate").GetString());
+    }
+
+    [Fact]
+    public async Task List_sends_the_creation_date_in_utc()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var milk = await CreateProductAsync(client, "TMV00001", "Leche entera 1 L", 6500);
+        await CreateSaleAsync(client, NewSale([Line(milk)]));
+
+        var sale = await GetSingleSaleJsonAsync(client, YesterdayText());
+
+        var createdAt = sale.GetProperty("createdAt").GetString();
+        Assert.NotNull(createdAt);
+        Assert.EndsWith("Z", createdAt);
+    }
+
+    [Theory]
+    [InlineData("Cash")]
+    [InlineData("Qr")]
+    public async Task List_sends_the_payment_method_by_its_name(string paymentMethod)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var milk = await CreateProductAsync(client, "TMV00001", "Leche entera 1 L", 6500);
+        await CreateSaleAsync(client, NewSale([Line(milk)], paymentMethod));
+
+        var sale = await GetSingleSaleJsonAsync(client, YesterdayText());
+
+        Assert.Equal(paymentMethod, sale.GetProperty("paymentMethod").GetString());
+    }
+
+    [Theory]
+    [InlineData(SalesUrl)]
+    [InlineData(SalesUrl + "?date=")]
+    public async Task List_returns_400_when_the_date_is_missing_or_empty(string url)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(url, TestContext.Current.CancellationToken);
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (key, messages) = Assert.Single(body.Errors);
+        Assert.Equal("date", key);
+        Assert.Equal([DateRequiredMessage], messages);
+    }
+
+    private static Task<HttpResponseMessage> GetSalesAsync(HttpClient client, string date) =>
+        client.GetAsync($"{SalesUrl}?date={date}", TestContext.Current.CancellationToken);
+
+    private static async Task<JsonElement> GetSingleSaleJsonAsync(HttpClient client, string date)
+    {
+        using var response = await GetSalesAsync(client, date);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal(1, body.GetArrayLength());
+        return body[0];
+    }
+
     private static DateOnly Yesterday() => DateOnly.FromDateTime(DateTime.Now).AddDays(-1);
 
     private static string YesterdayText() => Yesterday().ToString("yyyy-MM-dd");
@@ -475,6 +609,19 @@ public class SalesApiTests
         SaleLineBody[] Lines);
 
     private sealed record SaleLineBody(int MovementId, int ProductId, int Quantity, int Amount);
+
+    private sealed record ListedSaleBody(
+        int Id,
+        DateOnly SaleDate,
+        DateTime CreatedAt,
+        string? PaymentMethod,
+        int? PaidAmount,
+        string? Note,
+        int Total,
+        ListedSaleLineBody[] Lines);
+
+    private sealed record ListedSaleLineBody(
+        int MovementId, int ProductId, string ProductCode, string ProductName, int Quantity, int Amount);
 
     private sealed record MovementBody(int ProductId, string Type, int Quantity, int Amount);
 

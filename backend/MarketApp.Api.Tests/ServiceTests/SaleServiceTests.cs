@@ -24,6 +24,8 @@ public class SaleServiceTests
 
     private const string Note = "Cliente frecuente";
 
+    private static readonly DateOnly SaleDay = new(2026, 12, 10);
+
     // ---------- CreateAsync ----------
 
     [Fact]
@@ -539,6 +541,219 @@ public class SaleServiceTests
         Assert.Equal(0, movements);
     }
 
+    // ---------- GetByDateAsync ----------
+
+    [Fact]
+    public async Task Returns_an_empty_list_when_no_sale_has_the_requested_date()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        await SeedSaleAsync(database, milk.Id, SaleDay.AddDays(-1), At(SaleDay.AddDays(-1), 12));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        Assert.Empty(sales);
+    }
+
+    [Fact]
+    public async Task Returns_only_the_sales_whose_sale_date_is_the_requested_date()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        await SeedSaleAsync(database, milk.Id, SaleDay.AddDays(-1), At(SaleDay.AddDays(-1), 12));
+        var first = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 10));
+        var second = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 15));
+        await SeedSaleAsync(database, milk.Id, SaleDay.AddDays(1), At(SaleDay.AddDays(1), 12));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        Assert.Equal(new[] { first.Id, second.Id }, sales.Select(sale => sale.Id).OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task Returns_a_sale_on_its_sale_date_when_it_was_registered_on_a_later_day()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        var sale = await SeedSaleAsync(database, milk.Id, SaleDay.AddDays(-1), At(SaleDay, 15));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay.AddDays(-1));
+
+        Assert.Equal(sale.Id, Assert.Single(sales).Id);
+    }
+
+    [Fact]
+    public async Task Leaves_out_of_the_registration_day_a_sale_whose_sale_date_is_earlier()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        await SeedSaleAsync(database, milk.Id, SaleDay.AddDays(-1), At(SaleDay, 15));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        Assert.Empty(sales);
+    }
+
+    [Fact]
+    public async Task Orders_the_sales_from_the_latest_registered_to_the_earliest()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        var morning = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 9));
+        var evening = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 19));
+        var afternoon = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 14));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        Assert.Equal(new[] { evening.Id, afternoon.Id, morning.Id }, sales.Select(sale => sale.Id));
+    }
+
+    [Fact]
+    public async Task Orders_sales_registered_at_the_same_time_from_the_highest_id()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        var first = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 12));
+        var second = await SeedSaleAsync(database, milk.Id, SaleDay, At(SaleDay, 12));
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        Assert.Equal(new[] { second.Id, first.Id }, sales.Select(sale => sale.Id));
+    }
+
+    [Fact]
+    public async Task Returns_the_id_sale_date_creation_time_payment_and_note_of_the_sale()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        var createdAt = At(SaleDay, 14, 35);
+        var seeded = await SeedSaleAsync(
+            database,
+            new Sale { PaymentMethod = PaymentMethod.Cash, PaidAmount = 5000, Note = Note },
+            SaleDay,
+            createdAt,
+            (milk.Id, RoundedQuantity, RoundedAmount));
+
+        var sale = Assert.Single(await GetSalesByDateAsync(database, SaleDay));
+
+        Assert.Equal(seeded.Id, sale.Id);
+        Assert.Equal(SaleDay, sale.SaleDate);
+        Assert.Equal(createdAt, sale.CreatedAt);
+        Assert.Equal(PaymentMethod.Cash, sale.PaymentMethod);
+        Assert.Equal(5000, sale.PaidAmount);
+        Assert.Equal(Note, sale.Note);
+    }
+
+    [Fact]
+    public async Task Returns_a_sale_recorded_without_payment_data_with_no_payment_method_and_no_paid_amount()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        await SeedSaleAsync(database, new Sale(), SaleDay, At(SaleDay, 12), (milk.Id, 1, RoundedPrice));
+
+        var sale = Assert.Single(await GetSalesByDateAsync(database, SaleDay));
+
+        Assert.Null(sale.PaymentMethod);
+        Assert.Null(sale.PaidAmount);
+    }
+
+    [Fact]
+    public async Task Returns_each_line_with_its_movement_product_code_name_quantity_and_amount()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", 6500);
+        var oil = await SeedProductAsync(database, "Aceite Fino 1 L", RoundedPrice);
+        var seeded = await SeedSaleAsync(
+            database,
+            new Sale { PaymentMethod = PaymentMethod.Cash },
+            SaleDay,
+            At(SaleDay, 12),
+            (milk.Id, 2, 13000),
+            (oil.Id, RoundedQuantity, RoundedAmount));
+        var movements = await FindMovementsOfSaleAsync(database, seeded.Id);
+
+        var sale = Assert.Single(await GetSalesByDateAsync(database, SaleDay));
+
+        Assert.Equal(2, sale.Lines.Count);
+        var milkLine = Assert.Single(sale.Lines, line => line.ProductId == milk.Id);
+        Assert.Equal(movements.Single(movement => movement.ProductId == milk.Id).Id, milkLine.MovementId);
+        Assert.Equal(milk.Code, milkLine.ProductCode);
+        Assert.Equal("Leche entera 1 L", milkLine.ProductName);
+        Assert.Equal(2, milkLine.Quantity);
+        Assert.Equal(13000, milkLine.Amount);
+        var oilLine = Assert.Single(sale.Lines, line => line.ProductId == oil.Id);
+        Assert.Equal(movements.Single(movement => movement.ProductId == oil.Id).Id, oilLine.MovementId);
+        Assert.Equal(oil.Code, oilLine.ProductCode);
+        Assert.Equal("Aceite Fino 1 L", oilLine.ProductName);
+        Assert.Equal(RoundedQuantity, oilLine.Quantity);
+        Assert.Equal(RoundedAmount, oilLine.Amount);
+    }
+
+    [Fact]
+    public async Task Returns_in_each_sale_only_the_lines_of_its_own_movements()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", 6500);
+        var oil = await SeedProductAsync(database, "Aceite Fino 1 L", 20000);
+        var bread = await SeedProductAsync(database, "Pan de batalla", 500);
+        var cash = new Sale { PaymentMethod = PaymentMethod.Cash };
+        var qr = new Sale { PaymentMethod = PaymentMethod.Qr };
+        var first = await SeedSaleAsync(database, cash, SaleDay, At(SaleDay, 10), (milk.Id, 1, 6500));
+        var second = await SeedSaleAsync(
+            database, qr, SaleDay, At(SaleDay, 11), (oil.Id, 1, 20000), (bread.Id, 2, 1000));
+        var firstMovements = await FindMovementsOfSaleAsync(database, first.Id);
+        var secondMovements = await FindMovementsOfSaleAsync(database, second.Id);
+
+        var sales = await GetSalesByDateAsync(database, SaleDay);
+
+        var firstSale = Assert.Single(sales, sale => sale.Id == first.Id);
+        Assert.Equal(
+            firstMovements.Select(movement => movement.Id),
+            firstSale.Lines.Select(line => line.MovementId).OrderBy(id => id));
+        var secondSale = Assert.Single(sales, sale => sale.Id == second.Id);
+        Assert.Equal(
+            secondMovements.Select(movement => movement.Id),
+            secondSale.Lines.Select(line => line.MovementId).OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task Returns_the_total_as_the_sum_of_the_saved_line_amounts()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", 6500);
+        var oil = await SeedProductAsync(database, "Aceite Fino 1 L", RoundedPrice);
+        await SeedSaleAsync(
+            database,
+            new Sale { PaymentMethod = PaymentMethod.Cash },
+            SaleDay,
+            At(SaleDay, 12),
+            (milk.Id, 2, 13000),
+            (oil.Id, RoundedQuantity, RoundedAmount));
+
+        var sale = Assert.Single(await GetSalesByDateAsync(database, SaleDay));
+
+        Assert.Equal(16800, sale.Total);
+    }
+
+    [Fact]
+    public async Task Keeps_the_saved_line_amount_and_total_after_the_product_price_changes()
+    {
+        using var database = new TestDatabase();
+        var milk = await SeedProductAsync(database, "Leche entera 1 L", RoundedPrice);
+        await SeedSaleAsync(
+            database,
+            new Sale { PaymentMethod = PaymentMethod.Cash },
+            SaleDay,
+            At(SaleDay, 12),
+            (milk.Id, RoundedQuantity, RoundedAmount));
+        await UpdateProductAsync(database, milk.Id, product => product.SalePrice = 2000);
+
+        var sale = Assert.Single(await GetSalesByDateAsync(database, SaleDay));
+
+        Assert.Equal(RoundedAmount, Assert.Single(sale.Lines).Amount);
+        Assert.Equal(RoundedAmount, sale.Total);
+    }
+
     // The wholesale product is the last one seeded, so the id after it belongs to no product.
     private static CreateSaleRequest RejectedRequest(
         string reason, int activeId, int deactivatedId, int wholesaleId)
@@ -643,5 +858,62 @@ public class SaleServiceTests
         return await context.Set<InventoryMovement>().SingleAsync(
             movement => movement.Id == id,
             TestContext.Current.CancellationToken);
+    }
+
+    private static DateTime At(DateOnly date, int hour, int minute = 0) =>
+        date.ToDateTime(new TimeOnly(hour, minute), DateTimeKind.Utc);
+
+    private static async Task<List<SaleResponse>> GetSalesByDateAsync(TestDatabase database, DateOnly date)
+    {
+        using var context = database.CreateContext();
+        var service = new SaleService(context, NullLogger<SaleService>.Instance);
+        return await service.GetByDateAsync(date);
+    }
+
+    private static Task<Sale> SeedSaleAsync(
+        TestDatabase database, int productId, DateOnly saleDate, DateTime createdAt) =>
+        SeedSaleAsync(
+            database,
+            new Sale { PaymentMethod = PaymentMethod.Cash },
+            saleDate,
+            createdAt,
+            (productId, 1, RoundedPrice));
+
+    private static async Task<Sale> SeedSaleAsync(
+        TestDatabase database,
+        Sale sale,
+        DateOnly saleDate,
+        DateTime createdAt,
+        params (int ProductId, int Quantity, int Amount)[] lines)
+    {
+        using var context = database.CreateContext();
+        context.Set<Sale>().Add(sale);
+        foreach (var line in lines)
+        {
+            context.Set<InventoryMovement>().Add(new InventoryMovement
+            {
+                ProductId = line.ProductId,
+                Sale = sale,
+                Type = MovementType.Outbound,
+                Quantity = line.Quantity,
+                Amount = line.Amount,
+                MovementDate = saleDate,
+                CreatedAt = createdAt,
+                UpdatedAt = createdAt,
+            });
+        }
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return sale;
+    }
+
+    private static async Task UpdateProductAsync(TestDatabase database, int productId, Action<Product> change)
+    {
+        using var context = database.CreateContext();
+        var product = await context.Products.SingleAsync(
+            candidate => candidate.Id == productId,
+            TestContext.Current.CancellationToken);
+        change(product);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

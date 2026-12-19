@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { lineAmount, saleTotal } from "./sales.ts";
+import {
+  formatRegistered,
+  lineAmount,
+  paymentText,
+  saleTotal,
+} from "./sales.ts";
 
 // Rule: price x quantity, rounded once to a multiple of 100 (a remainder of 50 or more
 // goes up), and never less than 100. Price and quantity are always greater than zero.
@@ -125,5 +130,68 @@ describe("saleTotal", () => {
     const total = saleTotal(lines);
 
     expect(total).toBe(2400);
+  });
+});
+
+describe("paymentText", () => {
+  it("returns the qr text for a qr payment", () => {
+    const text = paymentText({ paymentMethod: "Qr", paidAmount: null });
+
+    expect(text).toBe("Pagó por QR");
+  });
+
+  it("returns only the method for a cash payment without a paid amount", () => {
+    const text = paymentText({ paymentMethod: "Cash", paidAmount: null });
+
+    expect(text).toBe("Efectivo");
+  });
+
+  // The sales loaded from the old version have no payment data
+  it("returns an empty text when the payment was not recorded", () => {
+    const text = paymentText({ paymentMethod: null, paidAmount: null });
+
+    expect(text).toBe("");
+  });
+
+  // formatMoney has its own tests: these only show that the paid amount reaches it.
+  it.each([
+    { paidAmount: 60000, expected: "Efectivo, pagó con Bs 60,00" },
+    { paidAmount: 1234560, expected: "Efectivo, pagó con Bs 1.234,56" },
+  ])(
+    "adds the formatted paid amount to a cash payment: $paidAmount -> $expected",
+    ({ paidAmount, expected }) => {
+      const text = paymentText({ paymentMethod: "Cash", paidAmount });
+
+      expect(text).toBe(expected);
+    },
+  );
+});
+
+describe("formatRegistered", () => {
+  it("shows only the time when the sale was registered on its sale date", () => {
+    const text = formatRegistered({
+      createdAt: "2026-11-08T22:05:30Z",
+      saleDate: "2026-11-08",
+    });
+
+    expect(text).toBe("18:05");
+  });
+
+  it("compares the local day of the registration and not its utc day", () => {
+    const text = formatRegistered({
+      createdAt: "2026-11-09T02:30:00Z",
+      saleDate: "2026-11-08",
+    });
+
+    expect(text).toBe("22:30");
+  });
+
+  it("shows the registration date and time when the sale was registered on a later day", () => {
+    const text = formatRegistered({
+      createdAt: "2026-11-09T15:20:00Z",
+      saleDate: "2026-11-08",
+    });
+
+    expect(text).toBe("09/11/2026, 11:20");
   });
 });
