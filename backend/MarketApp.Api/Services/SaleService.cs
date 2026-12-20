@@ -14,6 +14,42 @@ public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : I
 {
     private const long MaxTotal = 99999990;
 
+    public async Task<List<SaleResponse>> GetByDateAsync(DateOnly date)
+    {
+        var movements = await db.InventoryMovements
+            .Where(m => m.SaleId != null && m.MovementDate == date)
+            .Select(m => new
+            {
+                SaleId = m.SaleId!.Value,
+                m.Sale!.PaymentMethod,
+                m.Sale.PaidAmount,
+                SaleNote = m.Sale.Note,
+                m.Id,
+                m.ProductId,
+                m.Product.Code,
+                m.Product.Name,
+                m.Quantity,
+                m.Amount,
+                m.CreatedAt,
+            })
+            .ToListAsync();
+
+        return movements
+            .GroupBy(m => m.SaleId)
+            .Select(sale =>
+            {
+                var first = sale.First();
+                return new SaleResponse(
+                    sale.Key, date, sale.Min(m => m.CreatedAt), first.PaymentMethod, first.PaidAmount, first.SaleNote, sale.Sum(m => m.Amount),
+                    sale.OrderBy(m => m.Id)
+                        .Select(m => new SaleLineResponse(m.Id, m.ProductId, m.Code, m.Name, m.Quantity, m.Amount))
+                        .ToList());
+            })
+            .OrderByDescending(s => s.CreatedAt)
+            .ThenByDescending(s => s.Id)
+            .ToList();
+    }
+
     public async Task<SaleResponse> CreateAsync(CreateSaleRequest request)
     {
         var saleDate = request.SaleDate!.Value;
@@ -65,8 +101,11 @@ public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : I
             movements.Select(m => new { m.Id, m.ProductId, m.Quantity, m.Amount }));
 
         return new SaleResponse(
-            sale.Id, saleDate, paymentMethod, sale.PaidAmount, sale.Note, (int)total,
-            movements.Select(m => new SaleLineResponse(m.Id, m.ProductId, m.Quantity, m.Amount)).ToList());
+            sale.Id, saleDate, now, paymentMethod, sale.PaidAmount, sale.Note, (int)total,
+            movements
+                .Select(m => new SaleLineResponse(
+                    m.Id, m.ProductId, products[m.ProductId].Code, products[m.ProductId].Name, m.Quantity, m.Amount))
+                .ToList());
     }
 
     private async Task<Dictionary<int, Product>> GetSellableProductsAsync(List<CreateSaleLineRequest> lines)

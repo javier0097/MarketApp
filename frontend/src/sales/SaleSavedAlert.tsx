@@ -2,15 +2,7 @@ import { Alert, Text } from "@mantine/core";
 import type { SaleResponse } from "../api/sales.ts";
 import { formatDate } from "../lib/dates.ts";
 import { formatMoney } from "../lib/money.ts";
-
-function paymentText({ paymentMethod, paidAmount }: SaleResponse): string {
-  if (paymentMethod === "Qr") {
-    return "Pago por QR";
-  }
-  return paidAmount === null
-    ? "Efectivo"
-    : `Efectivo, pagó con ${formatMoney(paidAmount)}`;
-}
+import { paymentText } from "../lib/sales.ts";
 
 function SaleSavedAlert({ sale }: { sale: SaleResponse }) {
   const productCount = sale.lines.length;
