@@ -50,6 +50,9 @@ namespace MarketApp.Api.Data.Migrations
                     b.Property<int?>("SaleId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("SplitFromMovementId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
@@ -64,6 +67,9 @@ namespace MarketApp.Api.Data.Migrations
                     b.HasIndex("ProductId");
 
                     b.HasIndex("SaleId");
+
+                    b.HasIndex("SplitFromMovementId")
+                        .IsUnique();
 
                     b.ToTable("InventoryMovements", t =>
                         {
@@ -149,9 +155,16 @@ namespace MarketApp.Api.Data.Migrations
                         .HasForeignKey("SaleId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MarketApp.Api.Entities.InventoryMovement", "SplitFromMovement")
+                        .WithOne()
+                        .HasForeignKey("MarketApp.Api.Entities.InventoryMovement", "SplitFromMovementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Product");
 
                     b.Navigation("Sale");
+
+                    b.Navigation("SplitFromMovement");
                 });
 #pragma warning restore 612, 618
         }
