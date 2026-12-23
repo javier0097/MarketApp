@@ -9,6 +9,8 @@ public interface IInventoryMovementService
 
     Task<InboundMovementResponse> UpdateInboundAsync(int id, UpdateInboundMovementRequest request);
 
+    Task<SplitResponse> CreateSplitAsync(CreateSplitRequest request);
+
     Task<List<InventoryMovementResponse>> GetAllAsync();
 
     Task<InventoryMovementResponse> GetByIdAsync(int id);

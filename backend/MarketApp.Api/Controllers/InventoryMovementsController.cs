@@ -36,6 +36,13 @@ public class InventoryMovementsController(IInventoryMovementService inventoryMov
         return Ok(movement);
     }
 
+    [HttpPost("split")]
+    public async Task<IActionResult> CreateSplit(CreateSplitRequest request)
+    {
+        var split = await inventoryMovementService.CreateSplitAsync(request);
+        return StatusCode(StatusCodes.Status201Created, split);
+    }
+
     [HttpGet("stock-summary")]
     public async Task<IActionResult> GetStockSummary(int productId)
     {
