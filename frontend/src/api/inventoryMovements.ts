@@ -69,6 +69,7 @@ export type InventoryMovementResponse = {
   productCode: string;
   productName: string;
   type: MovementType;
+  isSplit: boolean;
   quantity: number;
   amount: number;
   movementDate: string;

@@ -55,6 +55,10 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
     {
         var movement = await db.InventoryMovements.FirstOrDefaultAsync(m => m.Id == id && m.Type == MovementType.Inbound)
             ?? throw new NotFoundException("El ingreso no existe.");
+        if (movement.SplitFromMovementId is not null)
+        {
+            throw new NotFoundException("Este ingreso es parte de un fraccionamiento y no se puede editar.");
+        }
 
         var movementDate = request.MovementDate!.Value;
         MovementDateHelper.ValidateNotAfterToday(movementDate, nameof(UpdateInboundMovementRequest.MovementDate));
@@ -140,25 +144,29 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
 
         return new SplitResponse(
             new InventoryMovementResponse(
-                packages.Id, packageProduct.Id, packageProduct.Code, packageProduct.Name, packages.Type, packages.Quantity, packages.Amount,
-                packages.MovementDate, packages.Note, packages.CreatedAt),
+                packages.Id, packageProduct.Id, packageProduct.Code, packageProduct.Name, packages.Type, IsSplit: true,
+                packages.Quantity, packages.Amount, packages.MovementDate, packages.Note, packages.CreatedAt),
             new InventoryMovementResponse(
-                units.Id, unitProduct.Id, unitProduct.Code, unitProduct.Name, units.Type, units.Quantity, units.Amount,
-                units.MovementDate, units.Note, units.CreatedAt));
+                units.Id, unitProduct.Id, unitProduct.Code, unitProduct.Name, units.Type, IsSplit: true,
+                units.Quantity, units.Amount, units.MovementDate, units.Note, units.CreatedAt));
     }
 
     public Task<List<InventoryMovementResponse>> GetAllAsync() =>
         db.InventoryMovements
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new InventoryMovementResponse(
-                m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type, m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
+                m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type,
+                m.SplitFromMovementId != null || db.InventoryMovements.Any(units => units.SplitFromMovementId == m.Id),
+                m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
             .ToListAsync();
 
     public async Task<InventoryMovementResponse> GetByIdAsync(int id) =>
         await db.InventoryMovements
             .Where(m => m.Id == id)
             .Select(m => new InventoryMovementResponse(
-                m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type, m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
+                m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type,
+                m.SplitFromMovementId != null || db.InventoryMovements.Any(units => units.SplitFromMovementId == m.Id),
+                m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
             .FirstOrDefaultAsync() ?? throw new NotFoundException("El movimiento no existe.");
 
     public async Task<StockSummaryResponse> GetStockSummaryAsync(int productId)
