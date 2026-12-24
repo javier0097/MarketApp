@@ -15,6 +15,7 @@ import {
 } from "../lib/search.ts";
 
 type ProductPickerProps<T extends ProductResponse> = {
+  label?: string;
   products: T[] | null;
   text: string;
   product: T | null;
@@ -22,9 +23,11 @@ type ProductPickerProps<T extends ProductResponse> = {
   onPick: () => void;
   error?: string;
   inputRef: Ref<HTMLInputElement>;
+  autoFocus?: boolean;
 };
 
 function ProductPicker<T extends ProductResponse>({
+  label = "Producto",
   products,
   text,
   product,
@@ -32,6 +35,7 @@ function ProductPicker<T extends ProductResponse>({
   onPick,
   error,
   inputRef,
+  autoFocus = true,
 }: ProductPickerProps<T>) {
   const combobox = useCombobox();
   const { selectFirstOption } = combobox;
@@ -60,7 +64,7 @@ function ProductPicker<T extends ProductResponse>({
       <Combobox.Target>
         <TextInput
           ref={inputRef}
-          label="Producto"
+          label={label}
           value={text}
           onChange={(event) => {
             const value = event.currentTarget.value;
@@ -78,7 +82,7 @@ function ProductPicker<T extends ProductResponse>({
           }
           inputWrapperOrder={["label", "input", "description", "error"]}
           error={error}
-          autoFocus
+          autoFocus={autoFocus}
         />
       </Combobox.Target>
       <Combobox.Dropdown hidden={search === ""}>

@@ -2,6 +2,7 @@ import { Container, Title } from "@mantine/core";
 import InboundEdit from "./inventory/InboundEdit.tsx";
 import InboundForm from "./inventory/InboundForm.tsx";
 import MovementList from "./inventory/MovementList.tsx";
+import SplitForm from "./inventory/SplitForm.tsx";
 import ProductEdit from "./products/ProductEdit.tsx";
 import ProductForm from "./products/ProductForm.tsx";
 import ProductList from "./products/ProductList.tsx";
@@ -47,6 +48,18 @@ function App() {
           Ingresar stock
         </Title>
         <InboundForm />
+      </Container>
+    );
+  }
+
+  if (window.location.pathname === "/inventario/fraccionar") {
+    return (
+      <Container component="main" size="xs" py="xl">
+        <title>Fraccionar paquete - MarketApp</title>
+        <Title order={1} mb="lg">
+          Fraccionar paquete
+        </Title>
+        <SplitForm />
       </Container>
     );
   }

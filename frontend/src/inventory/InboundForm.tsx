@@ -35,11 +35,7 @@ import {
 } from "../lib/inventory.ts";
 import { formatMoney, fromThousandths, toThousandths } from "../lib/money.ts";
 import { rememberInSession, savedInboundKey } from "../lib/session.ts";
-import {
-  findProductByCode,
-  matchesSearchWords,
-  toSearchWords,
-} from "../lib/search.ts";
+import { findProductByCode, notChosenMessage } from "../lib/search.ts";
 import InboundEditSummary from "./InboundEditSummary.tsx";
 import InboundSavedAlert, { type SavedInbound } from "./InboundSavedAlert.tsx";
 import ProductPicker from "../components/ProductPicker.tsx";
@@ -204,17 +200,12 @@ function InboundForm({ movement }: { movement?: InventoryMovementResponse }) {
     } catch (error) {
       if (error instanceof ValidationError) {
         const fieldErrors = { ...error.errors };
-        const typed = productText.trim();
-        if (fieldErrors.productId && product === null && typed !== "") {
-          const words = toSearchWords(typed);
-          const hasMatches = products?.some((candidate) =>
-            matchesSearchWords(candidate, words),
-          );
-          fieldErrors.productId = [
-            hasMatches
-              ? `Elija el producto en la lista que aparece al escribir «${typed}».`
-              : `«${typed}» no es el nombre ni el código de ningún producto. Elija uno en la lista que aparece al escribir o escanee el código de barras del producto.`,
-          ];
+        if (
+          fieldErrors.productId &&
+          product === null &&
+          productText.trim() !== ""
+        ) {
+          fieldErrors.productId = [notChosenMessage(products, productText)];
         }
         showFieldErrors(fieldErrors);
       } else {
