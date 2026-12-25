@@ -5,13 +5,21 @@ import {
   unexpectedErrorMessage,
   ValidationError,
 } from "../api/errors.ts";
-import { createSplit, type SplitResponse } from "../api/inventoryMovements.ts";
+import {
+  createSplit,
+  getStockSummary,
+  type SplitResponse,
+  type StockSummaryResponse,
+} from "../api/inventoryMovements.ts";
 import { getProducts, type ProductWithStockResponse } from "../api/products.ts";
+import { formatShortDate } from "../lib/dates.ts";
 import {
   formatQuantity,
+  packagesCost,
   stockAfterInbound,
   stockAfterOutbound,
 } from "../lib/inventory.ts";
+import { formatMoney } from "../lib/money.ts";
 import { findProductByCode, notChosenMessage } from "../lib/search.ts";
 import ProductPicker from "../components/ProductPicker.tsx";
 import SplitSavedAlert from "./SplitSavedAlert.tsx";
@@ -34,6 +42,10 @@ function SplitForm() {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [loadedSummary, setLoadedSummary] = useState<{
+    productId: number;
+    summary: StockSummaryResponse;
+  } | null>(null);
   const [lastSaved, setLastSaved] = useState<SplitResponse | null>(null);
 
   const packageInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +57,13 @@ function SplitForm() {
   const packageProduct =
     pickedPackage ?? findProductByCode(products, packageText);
   const unitProduct = pickedUnit ?? findProductByCode(products, unitText);
+
+  const packageProductId = packageProduct?.id;
+  // A summary that arrives for another package is never shown
+  const packageSummary =
+    loadedSummary !== null && loadedSummary.productId === packageProductId
+      ? loadedSummary.summary
+      : null;
 
   const packagesOut =
     Number(packageQuantity) >= 1 ? Number(packageQuantity) : null;
@@ -69,6 +88,28 @@ function SplitForm() {
     loadProducts();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (packageProductId === undefined) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function loadSummary(id: number) {
+      try {
+        const summary = await getStockSummary(id, controller.signal);
+        setLoadedSummary({ productId: id, summary });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setGeneralError(getErrorMessage(error));
+        }
+      }
+    }
+
+    loadSummary(packageProductId);
+    return () => controller.abort();
+  }, [packageProductId]);
 
   function clearFieldErrors(...fields: string[]) {
     setErrors((current) =>
@@ -246,6 +287,11 @@ function SplitForm() {
               quantity={unitsIn}
               stockAfter={stockAfterInbound}
             />
+            {packageSummary !== null && packagesOut !== null && (
+              <Text size="sm">
+                Costo: {splitCostText(packageSummary, packagesOut)}
+              </Text>
+            )}
           </Stack>
         )}
         <Button type="submit" loading={saving}>
@@ -254,6 +300,26 @@ function SplitForm() {
       </Stack>
     </form>
   );
+}
+
+function splitCostText(
+  summary: StockSummaryResponse,
+  packages: number,
+): string {
+  if (
+    summary.lastInboundQuantity === null ||
+    summary.lastInboundTotalCost === null ||
+    summary.lastInboundMovementDate === null
+  ) {
+    return `${formatMoney(0)} · el paquete no tiene ingresos registrados`;
+  }
+
+  const cost = packagesCost(
+    summary.lastInboundTotalCost,
+    summary.lastInboundQuantity,
+    packages,
+  );
+  return `${formatMoney(cost)} · según el ingreso del ${formatShortDate(summary.lastInboundMovementDate)}`;
 }
 
 type SplitSummaryLineProps = {

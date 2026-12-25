@@ -85,7 +85,9 @@ function ProductPicker<T extends ProductResponse>({
           autoFocus={autoFocus}
         />
       </Combobox.Target>
-      <Combobox.Dropdown hidden={search === ""}>
+      <Combobox.Dropdown
+        hidden={search === "" || (error !== undefined && matches.length === 0)}
+      >
         <Combobox.Options>
           <ScrollArea.Autosize mah={280} type="scroll">
             {products === null ? (
