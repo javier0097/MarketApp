@@ -11,8 +11,6 @@ const entries = [
 ];
 
 function NavigationMenu() {
-  const openHref = window.location.pathname.replace(/\/\d+\/editar$/, "");
-
   return (
     <Stack
       component="nav"
@@ -31,7 +29,7 @@ function NavigationMenu() {
       }}
     >
       {entries.map((entry) => {
-        const open = entry.href === openHref;
+        const open = entry.href === window.location.pathname;
         return (
           <NavLink
             key={entry.href}
