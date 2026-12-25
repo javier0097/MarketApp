@@ -43,9 +43,9 @@ function App() {
   if (window.location.pathname === "/inventario/ingresar") {
     return (
       <Container component="main" size="xs" py="xl">
-        <title>Ingresar stock - MarketApp</title>
+        <title>Ingresar mercadería - MarketApp</title>
         <Title order={1} mb="lg">
-          Ingresar stock
+          Ingresar mercadería
         </Title>
         <InboundForm />
       </Container>
@@ -67,9 +67,9 @@ function App() {
   if (window.location.pathname === "/inventario/movimientos") {
     return (
       <Container component="main" size="xl" py="xl">
-        <title>Movimientos de inventario - MarketApp</title>
+        <title>Ver movimientos - MarketApp</title>
         <Title order={1} mb="lg">
-          Movimientos de inventario
+          Ver movimientos
         </Title>
         <MovementList />
       </Container>
@@ -91,9 +91,9 @@ function App() {
   if (window.location.pathname === "/ventas") {
     return (
       <Container component="main" size="lg" py="xl">
-        <title>Ventas - MarketApp</title>
+        <title>Ver ventas - MarketApp</title>
         <Title order={1} mb="lg">
-          Ventas
+          Ver ventas
         </Title>
         <SaleList />
       </Container>
@@ -103,9 +103,9 @@ function App() {
   if (window.location.pathname === "/productos") {
     return (
       <Container component="main" size="lg" py="xl">
-        <title>Productos - MarketApp</title>
+        <title>Ver productos - MarketApp</title>
         <Title order={1} mb="lg">
-          Productos
+          Ver productos
         </Title>
         <ProductList />
       </Container>
@@ -114,9 +114,9 @@ function App() {
 
   return (
     <Container component="main" size="xs" py="xl">
-      <title>Nuevo producto - MarketApp</title>
+      <title>Registrar producto - MarketApp</title>
       <Title order={1} mb="lg">
-        Nuevo producto
+        Registrar producto
       </Title>
       <ProductForm />
     </Container>

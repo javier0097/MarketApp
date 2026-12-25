@@ -71,11 +71,11 @@ function ProductList() {
     return (
       <Stack gap="md" align="flex-start">
         <Text>
-          Todavía no hay productos registrados. Los productos que cree
+          Todavía no hay productos registrados. Los productos que registre
           aparecerán aquí, empezando por el más reciente.
         </Text>
         <Button component="a" href="/">
-          Crear producto
+          Registrar producto
         </Button>
       </Stack>
     );
