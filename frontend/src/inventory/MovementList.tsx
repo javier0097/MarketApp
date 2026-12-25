@@ -161,7 +161,7 @@ function MovementList() {
               ingresos y salidas de stock del día.
             </Text>
             <Button component="a" href="/inventario/ingresar">
-              Ingresar stock
+              Ingresar mercadería
             </Button>
           </Stack>
         ) : (
