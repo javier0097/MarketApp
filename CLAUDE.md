@@ -262,7 +262,8 @@ Decisions that are not obvious from the code:
   hyphen because scanners configured for another keyboard layout type it
   wrong. A `TMV` code is only accepted if it is exactly the next one.
 - **`InventoryMovement.Amount`** is generic — cost on inbound, income on
-  outbound. Not nullable; `0` means no money was involved.
+  the outbound of a sale, cost on the outbound of a split. Not nullable; `0`
+  means no money was involved.
 - **A sale is made of its outbounds.** `Sale` stores only the payment method,
   the amount paid and the note. Its products, total and date come from the
   outbounds that point to it (`SaleId`).
@@ -273,6 +274,12 @@ Decisions that are not obvious from the code:
   does not block it: the product is already in the customer's hands, so what
   is wrong is the recorded stock.
 - **Sales cannot be edited or voided** yet.
+- **A split (*fraccionamiento*) opens packages to sell their units**, which
+  are another product. It is an outbound of the packages and an inbound of the
+  units, and the inbound points to the outbound (`SplitFromMovementId`). Both
+  carry the same `Amount`, the cost of the packages: no money comes in or goes
+  out. Income reports count only the outbounds of sales, and purchase reports
+  leave out the inbounds of splits. The inbound of a split cannot be edited.
 - **Two dates per movement:** when it happened (editable) and when it was
   entered (automatic). Retroactive entry must work — when the app is
   unavailable they write on paper and load it later.

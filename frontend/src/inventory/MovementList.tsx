@@ -214,7 +214,10 @@ function MovementTable({
                 {movement.productCode}
               </Text>
             </Table.Td>
-            <Table.Td>{typeLabels[movement.type]}</Table.Td>
+            <Table.Td>
+              {typeLabels[movement.type]}
+              {movement.isSplit && " por fraccionamiento"}
+            </Table.Td>
             <Table.Td ta="right">{formatQuantity(movement.quantity)}</Table.Td>
             <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
               {formatMoney(movement.amount)}
@@ -227,7 +230,7 @@ function MovementTable({
               {movement.note}
             </Table.Td>
             <Table.Td>
-              {movement.type === "Inbound" && (
+              {movement.type === "Inbound" && !movement.isSplit && (
                 <Button
                   component="a"
                   href={`/inventario/movimientos/${movement.id}/editar`}

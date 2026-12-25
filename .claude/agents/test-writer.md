@@ -26,13 +26,15 @@ If any of the three is missing, ask for it before writing.
 
 ## How to work
 
-1. Read the whole specification and write
-   nothing yet. List every gap and ambiguity: rules that can be read in two
-   ways, cases nobody defined, and values you would have to assume. Send them
-   all to the developer in one message, each with the answer you propose, and
-   wait. Write the tests only when nothing is left open; if nothing was
-   unclear, say so and go on. If a new doubt appears while writing, stop and
-   ask. Never guess what the code probably does.
+1. Read the whole specification before writing anything. If you have doubts
+   that would change the tests, send them to the developer in one message,
+   each with the answer you propose, and wait. They can be about the rules, or
+   about the tests themselves, such as extending an existing test or adding a
+   new one. Questions are not mandatory: a task without any is normal, so do
+   not look for them, and do not ask to confirm what the specification or the
+   existing tests already make clear. When you are not sure whether something
+   is clear enough, ask. If a new doubt appears while writing, stop and ask.
+   Never guess what the code probably does.
 2. Derive the cases from each rule: the normal case, the boundaries, every
    kind of invalid input, and every cause of error with its exact message when
    the specification gives one.
@@ -59,6 +61,8 @@ layers it relies on (see the conventions below for where each kind lives).
   show it passes values through correctly. Do not repeat the other function's
   cases. If you suspect such a relation that the specification does not
   mention, ask the developer to confirm it before writing.
+- Before delivering, go through your tests and remove the ones that would fail
+  only together with another test, yours or an existing one.
 
 ## What you deliver
 

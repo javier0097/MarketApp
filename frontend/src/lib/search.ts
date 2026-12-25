@@ -23,3 +23,14 @@ export function matchesSearchWords(
   const code = normalizeForSearch(product.code);
   return words.every((word) => name.includes(word) || code.includes(word));
 }
+
+export function notChosenMessage(
+  products: { name: string; code: string }[] | null,
+  text: string,
+): string {
+  const typed = text.trim();
+  const words = toSearchWords(typed);
+  return products?.some((product) => matchesSearchWords(product, words))
+    ? `Elija el producto en la lista que aparece al escribir «${typed}».`
+    : `«${typed}» no es el nombre ni el código de ningún producto. Elija uno en la lista que aparece al escribir o escanee el código de barras del producto.`;
+}

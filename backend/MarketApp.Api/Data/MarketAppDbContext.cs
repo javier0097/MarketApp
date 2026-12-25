@@ -22,6 +22,11 @@ public class MarketAppDbContext(DbContextOptions<MarketAppDbContext> options) : 
         {
             movement.HasOne(m => m.Product).WithMany().HasForeignKey(m => m.ProductId).OnDelete(DeleteBehavior.Restrict);
             movement.HasOne(m => m.Sale).WithMany().HasForeignKey(m => m.SaleId).OnDelete(DeleteBehavior.Restrict);
+            // The inbound of a split points to the outbound of its packages; each outbound is split only once
+            movement.HasOne(m => m.SplitFromMovement)
+                .WithOne()
+                .HasForeignKey<InventoryMovement>(m => m.SplitFromMovementId)
+                .OnDelete(DeleteBehavior.Restrict);
             movement.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_InventoryMovement_Quantity_Positive", "\"Quantity\" > 0");

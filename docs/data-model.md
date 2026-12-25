@@ -23,9 +23,10 @@ and the mapping in `Data/MarketAppDbContext.cs`.
 | `Id` | `int` | Auto-increment |
 | `ProductId` | `int` | Foreign key to `Product`, indexed |
 | `SaleId` | `int?` | Foreign key to `Sale`, indexed. Only on the outbounds of a sale |
+| `SplitFromMovementId` | `int?` | Foreign key to another `InventoryMovement`, unique. Only on the inbound of a split: the outbound of the packages that were opened |
 | `Type` | `MovementType` | `Inbound = 1`, `Outbound = 2`, stored as an integer |
 | `Quantity` | `int` | Units, always greater than 0 |
-| `Amount` | `int` | Thousandths of a boliviano, never negative. Cost on inbound, income on outbound, `0` when no money was involved |
+| `Amount` | `int` | Thousandths of a boliviano, never negative. Cost on inbound, income on the outbound of a sale, cost on the outbound of a split, `0` when no money was involved |
 | `MovementDate` | `DateOnly` | Calendar date, no time. When it happened; the user can edit it |
 | `CreatedAt` | `DateTime` | UTC. When it was entered |
 | `UpdatedAt` | `DateTime` | UTC. When it was last edited; equal to `CreatedAt` until then |
@@ -88,6 +89,20 @@ customer's hands, so what is wrong is the recorded stock, and refusing the
 sale would lose the record of it.
 
 **Sales cannot be edited or voided** yet.
+
+**A split is two linked movements.** Opening packages to sell their units,
+which are another product, records an outbound of the packages and an inbound
+of the units. The inbound points to the outbound, so there is no separate
+table for splits. Like a sale, it can leave the stock negative.
+
+**Both movements of a split carry the cost of the packages**, taken from their
+last inbound that is not voided and rounded to the thousandth; `0` if they
+never had one. No money comes in or goes out, so income reports must count
+only the outbounds of sales, and purchase reports must leave out the inbounds
+of splits, or the same packages would be counted twice.
+
+**The inbound of a split cannot be edited**, because it would no longer match
+the outbound of its packages.
 
 **Quantity is always positive.** Whether it adds or subtracts stock is given
 by `Type`, so a sign can never be wrong.

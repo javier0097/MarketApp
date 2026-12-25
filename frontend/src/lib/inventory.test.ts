@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatLastUnitCost,
   formatQuantity,
+  packagesCost,
   stockAfterInboundEdit,
 } from "./inventory.ts";
 
@@ -37,6 +38,72 @@ describe("formatQuantity", () => {
 
     expect(text).toBe("1.234.567");
   });
+});
+
+// Same cases as SplitHelperTests in the backend, which computes the cost that is saved
+describe("packagesCost", () => {
+  it.each([
+    { lotCost: 12000, lotQuantity: 4, packages: 1, expected: 3000 },
+    { lotCost: 12000, lotQuantity: 4, packages: 3, expected: 9000 },
+    { lotCost: 42000, lotQuantity: 6, packages: 1, expected: 7000 },
+  ])(
+    "returns the proportional cost when the lot divides exactly: $packages of $lotQuantity for $lotCost",
+    ({ lotCost, lotQuantity, packages, expected }) => {
+      const cost = packagesCost(lotCost, lotQuantity, packages);
+
+      expect(cost).toBe(expected);
+    },
+  );
+
+  it.each([
+    { lotCost: 10000, lotQuantity: 3, packages: 1, expected: 3333 },
+    { lotCost: 1000, lotQuantity: 7, packages: 4, expected: 571 },
+  ])(
+    "rounds down when the fraction of a thousandth is below half: $packages of $lotQuantity for $lotCost",
+    ({ lotCost, lotQuantity, packages, expected }) => {
+      const cost = packagesCost(lotCost, lotQuantity, packages);
+
+      expect(cost).toBe(expected);
+    },
+  );
+
+  it.each([
+    { lotCost: 10000, lotQuantity: 3, packages: 2, expected: 6667 },
+    { lotCost: 1000, lotQuantity: 7, packages: 1, expected: 143 },
+  ])(
+    "rounds up when the fraction of a thousandth is above half: $packages of $lotQuantity for $lotCost",
+    ({ lotCost, lotQuantity, packages, expected }) => {
+      const cost = packagesCost(lotCost, lotQuantity, packages);
+
+      expect(cost).toBe(expected);
+    },
+  );
+
+  it.each([
+    { lotCost: 5, lotQuantity: 2, packages: 1, expected: 3 },
+    { lotCost: 1001, lotQuantity: 2, packages: 1, expected: 501 },
+    { lotCost: 12345, lotQuantity: 10, packages: 1, expected: 1235 },
+  ])(
+    "rounds an exact half thousandth up: $packages of $lotQuantity for $lotCost",
+    ({ lotCost, lotQuantity, packages, expected }) => {
+      const cost = packagesCost(lotCost, lotQuantity, packages);
+
+      expect(cost).toBe(expected);
+    },
+  );
+
+  it.each([
+    { lotCost: 12000, lotQuantity: 4, packages: 6, expected: 18000 },
+    { lotCost: 10000, lotQuantity: 3, packages: 4, expected: 13333 },
+    { lotCost: 10000, lotQuantity: 3, packages: 5, expected: 16667 },
+  ])(
+    "computes the cost of more packages than the lot contains: $packages of $lotQuantity for $lotCost",
+    ({ lotCost, lotQuantity, packages, expected }) => {
+      const cost = packagesCost(lotCost, lotQuantity, packages);
+
+      expect(cost).toBe(expected);
+    },
+  );
 });
 
 describe("stockAfterInboundEdit", () => {

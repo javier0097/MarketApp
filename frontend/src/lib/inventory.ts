@@ -4,6 +4,14 @@ export function unitCost(totalCost: number, quantity: number): number {
   return totalCost / quantity;
 }
 
+export function packagesCost(
+  lotCost: number,
+  lotQuantity: number,
+  packages: number,
+): number {
+  return Math.round((lotCost * packages) / lotQuantity);
+}
+
 export function stockAfterInbound(stock: number, quantity: number): number {
   return stock + quantity;
 }

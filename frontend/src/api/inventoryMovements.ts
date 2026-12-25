@@ -69,6 +69,7 @@ export type InventoryMovementResponse = {
   productCode: string;
   productName: string;
   type: MovementType;
+  isSplit: boolean;
   quantity: number;
   amount: number;
   movementDate: string;
@@ -87,4 +88,24 @@ export function getInventoryMovement(
   signal?: AbortSignal,
 ): Promise<InventoryMovementResponse> {
   return request(`/api/inventory-movements/${id}`, { signal });
+}
+
+export type CreateSplitRequest = {
+  packageProductId: number | null;
+  packageQuantity: number | null;
+  unitProductId: number | null;
+  unitsPerPackage: number | null;
+};
+
+export type SplitResponse = {
+  packages: InventoryMovementResponse;
+  units: InventoryMovementResponse;
+};
+
+export function createSplit(split: CreateSplitRequest): Promise<SplitResponse> {
+  return request("/api/inventory-movements/split", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(split),
+  });
 }
