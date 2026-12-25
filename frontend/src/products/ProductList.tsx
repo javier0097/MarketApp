@@ -74,7 +74,7 @@ function ProductList() {
           Todavía no hay productos registrados. Los productos que registre
           aparecerán aquí, empezando por el más reciente.
         </Text>
-        <Button component="a" href="/">
+        <Button component="a" href="/productos/registrar">
           Registrar producto
         </Button>
       </Stack>
