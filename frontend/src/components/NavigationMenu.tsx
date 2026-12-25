@@ -2,7 +2,7 @@ import { NavLink, Stack } from "@mantine/core";
 
 const entries = [
   { label: "Ver productos", href: "/productos" },
-  { label: "Registrar producto", href: "/" },
+  { label: "Registrar producto", href: "/productos/registrar" },
   { label: "Ingresar mercadería", href: "/inventario/ingresar" },
   { label: "Ver movimientos", href: "/inventario/movimientos" },
   { label: "Registrar venta", href: "/ventas/registrar" },

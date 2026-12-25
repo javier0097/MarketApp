@@ -7,6 +7,10 @@ import App from "./App.tsx";
 import NavigationMenu from "./components/NavigationMenu.tsx";
 import { theme } from "./theme.ts";
 
+if (window.location.pathname === "/") {
+  window.history.replaceState(null, "", "/ventas/registrar");
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MantineProvider theme={theme}>
