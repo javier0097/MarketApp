@@ -3,6 +3,7 @@ import {
   findProductByCode,
   matchesSearchWords,
   normalizeForSearch,
+  notChosenMessage,
   toSearchWords,
 } from "./search.ts";
 
@@ -330,5 +331,54 @@ describe("matchesSearchWords", () => {
     const result = matchesSearchWords(rice, []);
 
     expect(result).toBe(true);
+  });
+});
+
+describe("notChosenMessage", () => {
+  const rice = { code: "ARZ-001", name: "Arroz Grano de Oro 1 kg" };
+  const oil = { code: "7751234567890", name: "Aceite Fino 900 ml" };
+  const sugar = { code: "AZU-002", name: "Azúcar Guabirá 1 kg" };
+  const products = [rice, oil, sugar];
+
+  const chooseFromListMessage = (text: string) =>
+    `Elija el producto en la lista que aparece al escribir «${text}».`;
+  const noProductMessage = (text: string) =>
+    `«${text}» no es el nombre ni el código de ningún producto. Elija uno en la lista que aparece al escribir o escanee el código de barras del producto.`;
+
+  it("Asks to choose from the list when the text is part of a product name", () => {
+    const result = notChosenMessage(products, "grano");
+
+    expect(result).toBe(chooseFromListMessage("grano"));
+  });
+
+  it("Says the text is no product when no product matches it", () => {
+    const result = notChosenMessage(products, "leche");
+
+    expect(result).toBe(noProductMessage("leche"));
+  });
+
+  // "arroz" is in one product and "aceite" in another, but no product has both.
+  it("Says the text is no product when its words are only found in different products", () => {
+    const result = notChosenMessage(products, "arroz aceite");
+
+    expect(result).toBe(noProductMessage("arroz aceite"));
+  });
+
+  it("Says the text is no product when there is no list", () => {
+    const result = notChosenMessage(null, "arroz");
+
+    expect(result).toBe(noProductMessage("arroz"));
+  });
+
+  it("Leaves out the spaces at the start and at the end of the text when no product matches it", () => {
+    const result = notChosenMessage(products, "   leche   ");
+
+    expect(result).toBe(noProductMessage("leche"));
+  });
+
+  it("Shows the text with its case, accents and inner spaces as it was typed", () => {
+    const result = notChosenMessage(products, "  Azúcar  Guabirá ");
+
+    expect(result).toBe(chooseFromListMessage("Azúcar  Guabirá"));
   });
 });

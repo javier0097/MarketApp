@@ -30,6 +30,24 @@ public class InventoryMovementsApiTests
     private const string InboundNotFoundMessage = "El ingreso no existe.";
     private const string MovementNotFoundMessage = "El movimiento no existe.";
 
+    private const string SplitUrl = "/api/inventory-movements/split";
+    private const string PackageRequiredMessage =
+        "Falta el paquete. Búsquelo por nombre o código, o escanee su código de barras.";
+    private const string PackageQuantityRequiredMessage = "Ingrese cuántos paquetes abre.";
+    private const string PackageQuantityRangeMessage = "La cantidad de paquetes debe estar entre 1 y 1.000.";
+    private const string UnitProductRequiredMessage =
+        "Falta el producto suelto. Búsquelo por nombre o código, o escanee su código de barras.";
+    private const string UnitsPerPackageRequiredMessage = "Ingrese cuántas unidades trae cada paquete.";
+    private const string UnitsPerPackageRangeMessage = "Las unidades por paquete deben estar entre 2 y 10.000.";
+
+    private const int SplitPackageQuantity = 2;
+    private const int SplitUnitsPerPackage = 6;
+    private const string PackageName = "Galletas María paquete x6";
+    private const string UnitName = "Galletas María unidad";
+
+    private const string ValidSplitJson =
+        """{"packageProductId":1,"packageQuantity":2,"unitProductId":2,"unitsPerPackage":6}""";
+
     private const int Quantity = 24;
     private const int TotalCost = 18000;
     private static readonly DateOnly Yesterday = DateOnly.FromDateTime(DateTime.Now).AddDays(-1);
@@ -811,6 +829,252 @@ public class InventoryMovementsApiTests
         Assert.Equal(404, body.Status);
     }
 
+    // ---------- POST /api/inventory-movements/split ----------
+
+    [Fact]
+    public async Task Split_returns_201_with_the_packages_outbound()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        var before = DateTime.UtcNow;
+        using var response = await PostSplitAsync(client, packageId, unitId);
+        var after = DateTime.UtcNow;
+        var body = await ReadSplitAsync(response);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.True(body.Packages.Id > 0);
+        Assert.Equal(packageId, body.Packages.ProductId);
+        Assert.Equal("TMV00001", body.Packages.ProductCode);
+        Assert.Equal(PackageName, body.Packages.ProductName);
+        Assert.Equal("Outbound", body.Packages.Type);
+        Assert.True(body.Packages.IsSplit);
+        Assert.Equal(2, body.Packages.Quantity);
+        Assert.Equal(1500, body.Packages.Amount);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Now), body.Packages.MovementDate);
+        Assert.Null(body.Packages.Note);
+        Assert.InRange(body.Packages.CreatedAt, before, after);
+    }
+
+    [Fact]
+    public async Task Split_returns_201_with_the_units_inbound()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        var before = DateTime.UtcNow;
+        using var response = await PostSplitAsync(client, packageId, unitId);
+        var after = DateTime.UtcNow;
+        var body = await ReadSplitAsync(response);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.True(body.Units.Id > 0);
+        Assert.Equal(unitId, body.Units.ProductId);
+        Assert.Equal("TMV00002", body.Units.ProductCode);
+        Assert.Equal(UnitName, body.Units.ProductName);
+        Assert.Equal("Inbound", body.Units.Type);
+        Assert.True(body.Units.IsSplit);
+        Assert.Equal(12, body.Units.Quantity); // 2 packages × 6 units
+        Assert.Equal(1500, body.Units.Amount);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Now), body.Units.MovementDate);
+        Assert.Null(body.Units.Note);
+        Assert.InRange(body.Units.CreatedAt, before, after);
+    }
+
+    [Fact]
+    public async Task Split_sends_the_movement_dates_as_year_month_day()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        Assert.Equal(DaysFromToday(0), body.GetProperty("packages").GetProperty("movementDate").GetString());
+        Assert.Equal(DaysFromToday(0), body.GetProperty("units").GetProperty("movementDate").GetString());
+    }
+
+    [Fact]
+    public async Task Split_sends_the_creation_dates_in_utc()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        var packagesCreatedAt = body.GetProperty("packages").GetProperty("createdAt").GetString();
+        var unitsCreatedAt = body.GetProperty("units").GetProperty("createdAt").GetString();
+        Assert.NotNull(packagesCreatedAt);
+        Assert.EndsWith("Z", packagesCreatedAt);
+        Assert.NotNull(unitsCreatedAt);
+        Assert.EndsWith("Z", unitsCreatedAt);
+    }
+
+    [Theory]
+    [InlineData("packageProductId", PackageRequiredMessage)]
+    [InlineData("packageQuantity", PackageQuantityRequiredMessage)]
+    [InlineData("unitProductId", UnitProductRequiredMessage)]
+    [InlineData("unitsPerPackage", UnitsPerPackageRequiredMessage)]
+    public async Task Split_returns_400_when_a_required_field_is_null(string field, string message)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        await CreateSplitProductsAsync(client);
+
+        using var response = await PostRawSplitJsonAsync(client, WithNullField(ValidSplitJson, field));
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (key, messages) = Assert.Single(body.Errors);
+        Assert.Equal(field, key);
+        Assert.Equal([message], messages);
+    }
+
+    [Fact]
+    public async Task Split_returns_every_error_when_several_fields_fail()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawSplitJsonAsync(client, "{}");
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(4, body.Errors.Count);
+        Assert.Equal([PackageRequiredMessage], body.Errors["packageProductId"]);
+        Assert.Equal([PackageQuantityRequiredMessage], body.Errors["packageQuantity"]);
+        Assert.Equal([UnitProductRequiredMessage], body.Errors["unitProductId"]);
+        Assert.Equal([UnitsPerPackageRequiredMessage], body.Errors["unitsPerPackage"]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public async Task Split_accepts_a_package_quantity_at_the_limits_of_the_range(int packageQuantity)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId, packageQuantity, unitsPerPackage: 2);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1001)]
+    public async Task Split_returns_400_when_the_package_quantity_is_out_of_range(int packageQuantity)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId, packageQuantity, unitsPerPackage: 2);
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (key, messages) = Assert.Single(body.Errors);
+        Assert.Equal("packageQuantity", key);
+        Assert.Equal([PackageQuantityRangeMessage], messages);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10000)]
+    public async Task Split_accepts_units_per_package_at_the_limits_of_the_range(int unitsPerPackage)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId, packageQuantity: 1, unitsPerPackage);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(10001)]
+    public async Task Split_returns_400_when_the_units_per_package_are_out_of_range(int unitsPerPackage)
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (packageId, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, packageId, unitId, packageQuantity: 1, unitsPerPackage);
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (key, messages) = Assert.Single(body.Errors);
+        Assert.Equal("unitsPerPackage", key);
+        Assert.Equal([UnitsPerPackageRangeMessage], messages);
+    }
+
+    [Fact]
+    public async Task Split_returns_400_when_the_package_product_does_not_exist()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        var (_, unitId) = await CreateSplitProductsAsync(client);
+
+        using var response = await PostSplitAsync(client, unitId + 1, unitId);
+        var body = await ReadValidationProblemAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (key, messages) = Assert.Single(body.Errors);
+        Assert.Equal("packageProductId", key);
+        Assert.Equal([ProductNotFoundMessage], messages);
+    }
+
+    private static async Task<(int PackageId, int UnitId)> CreateSplitProductsAsync(HttpClient client)
+    {
+        var packageId = await CreateProductAsync(client, "TMV00001", PackageName);
+        var unitId = await CreateProductAsync(client, "TMV00002", UnitName);
+        await CreateInboundAsync(client, packageId);
+        return (packageId, unitId);
+    }
+
+    private static Task<HttpResponseMessage> PostSplitAsync(
+        HttpClient client,
+        int packageProductId,
+        int unitProductId,
+        int packageQuantity = SplitPackageQuantity,
+        int unitsPerPackage = SplitUnitsPerPackage) =>
+        client.PostAsJsonAsync(
+            SplitUrl,
+            new { packageProductId, packageQuantity, unitProductId, unitsPerPackage },
+            TestContext.Current.CancellationToken);
+
+    private static async Task<HttpResponseMessage> PostRawSplitJsonAsync(HttpClient client, string json)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await client.PostAsync(SplitUrl, content, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<SplitBody> ReadSplitAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadFromJsonAsync<SplitBody>(TestContext.Current.CancellationToken);
+        Assert.NotNull(body);
+        return body;
+    }
+
+    private static string WithNullField(string json, string field)
+    {
+        var fields = JsonSerializer.Deserialize<Dictionary<string, JsonElement?>>(json);
+        Assert.NotNull(fields);
+        fields[field] = null;
+        return JsonSerializer.Serialize(fields);
+    }
+
     private static Task<HttpResponseMessage> GetByIdAsync(HttpClient client, int id) =>
         client.GetAsync($"{MovementsUrl}/{id}", TestContext.Current.CancellationToken);
 
@@ -853,11 +1117,12 @@ public class InventoryMovementsApiTests
     private static string DaysFromToday(int days) =>
         DateOnly.FromDateTime(DateTime.Now).AddDays(days).ToString("yyyy-MM-dd");
 
-    private static async Task<int> CreateProductAsync(HttpClient client)
+    private static async Task<int> CreateProductAsync(
+        HttpClient client, string code = "TMV00001", string name = "Arroz 1 kg")
     {
         using var response = await client.PostAsJsonAsync(
             ProductsUrl,
-            new { code = "TMV00001", name = "Arroz 1 kg", salePrice = 1250 },
+            new { code, name, salePrice = 1250 },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<ProductBody>(TestContext.Current.CancellationToken);
@@ -937,9 +1202,12 @@ public class InventoryMovementsApiTests
         string ProductCode,
         string ProductName,
         string Type,
+        bool IsSplit,
         int Quantity,
         int Amount,
         DateOnly MovementDate,
         string? Note,
         DateTime CreatedAt);
+
+    private sealed record SplitBody(MovementBody Packages, MovementBody Units);
 }
