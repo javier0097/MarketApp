@@ -1,6 +1,16 @@
 {
   "includeGitInstructions": false,
   "claudeMdExcludes": ["**/CLAUDE.md"],
+  "permissions": {
+    "deny": [
+      "Read(*.ts)",
+      "Read(*.tsx)",
+      "Read(!*.test.ts)",
+      "Read(!*.test.tsx)",
+      "Read(backend/MarketApp.Api/**)",
+      "Read(*.md)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
