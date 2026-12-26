@@ -1,0 +1,171 @@
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Group,
+  Loader,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+} from "@mantine/core";
+import { getErrorMessage } from "../api/errors.ts";
+import { getSales, type SaleResponse } from "../api/sales.ts";
+import { formatShortDate, today } from "../lib/dates.ts";
+import { formatQuantity } from "../lib/inventory.ts";
+import { formatMoney } from "../lib/money.ts";
+import { formatRegistered, paymentText } from "../lib/sales.ts";
+
+// Tied to the date it was loaded for, so a list is never shown under another date while the next one loads
+type LoadedSales =
+  { date: string; sales: SaleResponse[] } | { date: string; error: string };
+
+function SaleList() {
+  const [dateText, setDateText] = useState(today);
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [loaded, setLoaded] = useState<LoadedSales | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadSales() {
+      try {
+        const sales = await getSales(selectedDate, controller.signal);
+        setLoaded({ date: selectedDate, sales });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoaded({ date: selectedDate, error: getErrorMessage(error) });
+        }
+      }
+    }
+
+    loadSales();
+    return () => controller.abort();
+  }, [selectedDate]);
+
+  const dateError =
+    dateText === ""
+      ? "Complete la fecha para ver sus ventas."
+      : dateText > today()
+        ? "La fecha no puede ser posterior a hoy."
+        : undefined;
+
+  const current = loaded?.date === selectedDate ? loaded : null;
+  const sales = current !== null && "sales" in current ? current.sales : [];
+
+  return (
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end">
+        <TextInput
+          type="date"
+          label="Fecha de la venta"
+          max={today()}
+          value={dateText}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setDateText(value);
+            if (value !== "" && value <= today()) {
+              setSelectedDate(value);
+            }
+          }}
+          error={dateError}
+          w={220}
+        />
+        {sales.length > 0 && (
+          <Text size="sm">
+            {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
+            {formatShortDate(selectedDate)} ·{" "}
+            <Text span inherit fw={700}>
+              Total vendido:{" "}
+              {formatMoney(
+                sales.reduce((total, sale) => total + sale.total, 0),
+              )}
+            </Text>
+          </Text>
+        )}
+      </Group>
+      {current === null ? (
+        <Loader />
+      ) : "error" in current ? (
+        <Alert color="red">{current.error}</Alert>
+      ) : sales.length === 0 ? (
+        selectedDate === today() ? (
+          <Stack gap="md" align="flex-start">
+            <Text>
+              Todavía no se registraron ventas hoy. Aquí aparecen las ventas del
+              día con sus productos, su pago y su total.
+            </Text>
+            <Button component="a" href="/ventas/registrar">
+              Registrar venta
+            </Button>
+          </Stack>
+        ) : (
+          <Text>No hay ventas en la fecha elegida.</Text>
+        )
+      ) : (
+        <SaleTable sales={sales} />
+      )}
+    </Stack>
+  );
+}
+
+function SaleTable({ sales }: { sales: SaleResponse[] }) {
+  return (
+    <Table striped verticalSpacing="sm">
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Venta</Table.Th>
+          <Table.Th>Registrada</Table.Th>
+          <Table.Th>Productos</Table.Th>
+          <Table.Th>Pago</Table.Th>
+          <Table.Th>Nota</Table.Th>
+          <Table.Th ta="right">Total</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {sales.map((sale) => (
+          <Table.Tr key={sale.id} style={{ verticalAlign: "top" }}>
+            <Table.Td>#{sale.id}</Table.Td>
+            <Table.Td style={{ whiteSpace: "nowrap" }}>
+              {formatRegistered(sale)}
+            </Table.Td>
+            <Table.Td miw={320}>
+              <Stack gap="xs">
+                {sale.lines.map((line) => (
+                  <Group
+                    key={line.movementId}
+                    justify="space-between"
+                    align="flex-start"
+                    wrap="nowrap"
+                  >
+                    <Box style={{ overflowWrap: "anywhere" }}>
+                      <Text size="sm">
+                        {formatQuantity(line.quantity)} × {line.productName}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {line.productCode}
+                      </Text>
+                    </Box>
+                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                      {formatMoney(line.amount)}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            </Table.Td>
+            <Table.Td>{paymentText(sale)}</Table.Td>
+            <Table.Td style={{ overflowWrap: "anywhere" }}>
+              {sale.note}
+            </Table.Td>
+            <Table.Td ta="right" fw={700} style={{ whiteSpace: "nowrap" }}>
+              {formatMoney(sale.total)}
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
+export default SaleList;

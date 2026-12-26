@@ -26,10 +26,16 @@ namespace MarketApp.Api.Data.Migrations
                     b.Property<int>("Amount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsVoided")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("MovementDate")
+                    b.Property<DateOnly>("MovementDate")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Note")
@@ -41,14 +47,17 @@ namespace MarketApp.Api.Data.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("RecordedAt")
-                        .HasColumnType("TEXT");
+                    b.Property<int?>("SaleId")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<int?>("RecordedById")
+                    b.Property<int?>("SplitFromMovementId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("VoidReason")
                         .HasColumnType("TEXT");
@@ -56,6 +65,11 @@ namespace MarketApp.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
+
+                    b.HasIndex("SaleId");
+
+                    b.HasIndex("SplitFromMovementId")
+                        .IsUnique();
 
                     b.ToTable("InventoryMovements", t =>
                         {
@@ -108,13 +122,49 @@ namespace MarketApp.Api.Data.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("MarketApp.Api.Entities.Sale", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PaidAmount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PaymentMethod")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sales");
+                });
+
             modelBuilder.Entity("MarketApp.Api.Entities.InventoryMovement", b =>
                 {
-                    b.HasOne("MarketApp.Api.Entities.Product", null)
+                    b.HasOne("MarketApp.Api.Entities.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("MarketApp.Api.Entities.Sale", "Sale")
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MarketApp.Api.Entities.InventoryMovement", "SplitFromMovement")
+                        .WithOne()
+                        .HasForeignKey("MarketApp.Api.Entities.InventoryMovement", "SplitFromMovementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Sale");
+
+                    b.Navigation("SplitFromMovement");
                 });
 #pragma warning restore 612, 618
         }
