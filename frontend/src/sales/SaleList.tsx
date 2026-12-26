@@ -20,9 +20,11 @@ import { formatShortDate, today } from "../lib/dates.ts";
 import { formatQuantity } from "../lib/inventory.ts";
 import { formatMoney } from "../lib/money.ts";
 import {
+  closingBalance,
   formatRegistered,
   paymentText,
   totalsByPaymentMethod,
+  totalSold,
 } from "../lib/sales.ts";
 import OpeningBalanceForm from "./OpeningBalanceForm.tsx";
 
@@ -83,7 +85,7 @@ function SaleList() {
 
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
+      <Group justify="space-between" align="flex-start">
         <TextInput
           type="date"
           label="Fecha de la venta"
@@ -99,15 +101,15 @@ function SaleList() {
           error={dateError}
           w={220}
         />
-        {sales.length > 0 && <SaleSummary date={selectedDate} sales={sales} />}
+        {current !== null && "sales" in current && (
+          <SaleSummary
+            key={current.date}
+            sales={current.sales}
+            openingBalance={current.openingBalance}
+            onOpeningBalanceSaved={updateOpeningBalance}
+          />
+        )}
       </Group>
-      {current !== null && "sales" in current && (
-        <OpeningBalanceForm
-          key={current.date}
-          balance={current.openingBalance}
-          onSaved={updateOpeningBalance}
-        />
-      )}
       {current === null ? (
         <Loader />
       ) : "error" in current ? (
@@ -133,17 +135,24 @@ function SaleList() {
   );
 }
 
-function SaleSummary({ date, sales }: { date: string; sales: SaleResponse[] }) {
+function SaleSummary({
+  sales,
+  openingBalance,
+  onOpeningBalanceSaved,
+}: {
+  sales: SaleResponse[];
+  openingBalance: OpeningBalanceResponse;
+  onOpeningBalanceSaved: (openingBalance: OpeningBalanceResponse) => void;
+}) {
   const methodTotals = totalsByPaymentMethod(sales);
 
   return (
     <Box ta="right">
       <Text size="sm">
         {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
-        {formatShortDate(date)} ·{" "}
+        {formatShortDate(openingBalance.date)} ·{" "}
         <Text span inherit fw={700}>
-          Total vendido:{" "}
-          {formatMoney(sales.reduce((total, sale) => total + sale.total, 0))}
+          Total vendido: {formatMoney(totalSold(sales))}
         </Text>
       </Text>
       {methodTotals !== null && (
@@ -155,6 +164,16 @@ function SaleSummary({ date, sales }: { date: string; sales: SaleResponse[] }) {
             QR: {formatMoney(methodTotals.qr)}
           </Text>
         </>
+      )}
+      <OpeningBalanceForm
+        balance={openingBalance}
+        onSaved={onOpeningBalanceSaved}
+      />
+      {openingBalance.amount !== null && (
+        <Text size="sm" fw={700}>
+          Saldo final:{" "}
+          {formatMoney(closingBalance(openingBalance.amount, sales))}
+        </Text>
       )}
     </Box>
   );

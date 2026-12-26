@@ -1,5 +1,5 @@
-import { useRef, useState, type SubmitEvent } from "react";
-import { Alert, Button, Group, NumberInput, Stack, Text } from "@mantine/core";
+import { useId, useRef, useState, type SubmitEvent } from "react";
+import { Anchor, Group, NumberInput, Text } from "@mantine/core";
 import {
   getErrorMessage,
   unexpectedErrorMessage,
@@ -9,7 +9,6 @@ import {
   saveOpeningBalance,
   type OpeningBalanceResponse,
 } from "../api/openingBalances.ts";
-import { formatShortDate } from "../lib/dates.ts";
 import { formatMoney, fromThousandths, toThousandths } from "../lib/money.ts";
 
 function OpeningBalanceForm({
@@ -19,26 +18,20 @@ function OpeningBalanceForm({
   balance: OpeningBalanceResponse;
   onSaved: (balance: OpeningBalanceResponse) => void;
 }) {
-  const recorded = balance.amount !== null;
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState<number | string>("");
-  const [amountError, setAmountError] = useState<string | null>(null);
-  const [generalError, setGeneralError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const inputId = useId();
   const amountInputRef = useRef<HTMLInputElement>(null);
 
-  const label = `Saldo inicial del ${formatShortDate(balance.date)}`;
-
-  function startEditing(recordedAmount: number) {
-    setAmount(fromThousandths(recordedAmount).toFixed(2));
+  function startEditing() {
+    setAmount(
+      balance.amount === null ? "" : fromThousandths(balance.amount).toFixed(2),
+    );
+    setError(null);
     setEditing(true);
-  }
-
-  function cancelEditing() {
-    setAmountError(null);
-    setGeneralError(null);
-    setEditing(false);
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -48,8 +41,7 @@ function OpeningBalanceForm({
       return;
     }
 
-    setAmountError(null);
-    setGeneralError(null);
+    setError(null);
     setSaving(true);
     try {
       const saved = await saveOpeningBalance({
@@ -60,69 +52,53 @@ function OpeningBalanceForm({
       onSaved(saved);
     } catch (error) {
       if (error instanceof ValidationError) {
-        if (error.errors.amount) {
-          setAmountError(error.errors.amount[0]);
-          amountInputRef.current?.focus();
-        } else {
-          setGeneralError(error.errors.date?.[0] ?? unexpectedErrorMessage);
-        }
+        const { amount: amountErrors, date: dateErrors } = error.errors;
+        setError(
+          amountErrors?.[0] ?? dateErrors?.[0] ?? unexpectedErrorMessage,
+        );
       } else {
-        setGeneralError(getErrorMessage(error));
+        setError(getErrorMessage(error));
       }
+      amountInputRef.current?.focus();
     } finally {
       setSaving(false);
     }
   }
 
-  if (balance.amount !== null && !editing) {
-    const recordedAmount = balance.amount;
+  if (!editing) {
     return (
-      <Group>
-        <Text>
-          {label}:{" "}
-          <Text span inherit fw={700}>
-            {formatMoney(recordedAmount)}
-          </Text>
-        </Text>
-        <Button
-          size="xs"
-          variant="default"
-          onClick={() => startEditing(recordedAmount)}
+      <Text size="sm">
+        Saldo inicial:{" "}
+        {balance.amount === null
+          ? "no registrado"
+          : formatMoney(balance.amount)}{" "}
+        ·{" "}
+        <Anchor
+          underline="always"
+          component="button"
+          type="button"
+          inherit
+          onClick={startEditing}
         >
-          Editar saldo inicial
-        </Button>
-      </Group>
+          {balance.amount === null ? "Registrar" : "Editar"}
+        </Anchor>
+      </Text>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <Stack gap="sm">
-        {generalError && <Alert color="red">{generalError}</Alert>}
+      <Group gap="xs" justify="flex-end" wrap="nowrap">
+        <Text component="label" htmlFor={inputId} size="sm">
+          Saldo inicial:
+        </Text>
         <NumberInput
+          id={inputId}
           ref={amountInputRef}
-          label={label}
-          description="El dinero que hay en la caja al empezar el día, antes de la primera venta."
-          inputWrapperOrder={["label", "input", "description", "error"]}
-          // Keeps the buttons in line with the input when the error appears below it
-          inputContainer={(input) => (
-            <Group gap="sm">
-              {input}
-              <Button type="submit" loading={saving}>
-                {recorded ? "Guardar cambios" : "Guardar saldo inicial"}
-              </Button>
-              {recorded && (
-                <Button
-                  variant="default"
-                  onClick={cancelEditing}
-                  disabled={saving}
-                >
-                  Cancelar
-                </Button>
-              )}
-            </Group>
-          )}
-          autoFocus={recorded}
+          autoFocus
+          size="xs"
+          w={110}
+          styles={{ input: { fontSize: "var(--mantine-font-size-sm)" } }}
           leftSection="Bs"
           decimalSeparator=","
           decimalScale={2}
@@ -133,16 +109,38 @@ function OpeningBalanceForm({
           value={amount}
           onChange={(value) => {
             setAmount(value);
-            setAmountError(null);
+            setError(null);
           }}
           onBlur={() =>
             setAmount((current) =>
               current === "" ? current : Number(current).toFixed(2),
             )
           }
-          error={amountError}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !saving) {
+              setEditing(false);
+            }
+          }}
+          error={error !== null}
         />
-      </Stack>
+        <Text span size="sm">
+          ·
+        </Text>
+        <Anchor
+          underline="always"
+          component="button"
+          type="submit"
+          size="sm"
+          disabled={saving}
+        >
+          Guardar
+        </Anchor>
+      </Group>
+      {error !== null && (
+        <Text size="sm" c="red">
+          {error}
+        </Text>
+      )}
     </form>
   );
 }
