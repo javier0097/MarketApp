@@ -19,6 +19,17 @@ export function saleTotal(
   );
 }
 
+export function totalSold(sales: Pick<SaleResponse, "total">[]): number {
+  return sales.reduce((total, sale) => total + sale.total, 0);
+}
+
+export function closingBalance(
+  openingBalance: number,
+  sales: Pick<SaleResponse, "total">[],
+): number {
+  return openingBalance + totalSold(sales);
+}
+
 export function totalsByPaymentMethod(
   sales: Pick<SaleResponse, "paymentMethod" | "total">[],
 ): { cash: number; qr: number } | null {
