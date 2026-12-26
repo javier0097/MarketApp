@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  closingBalance,
   formatRegistered,
   lineAmount,
   paymentText,
@@ -185,6 +186,30 @@ describe("totalsByPaymentMethod", () => {
     const totals = totalsByPaymentMethod([]);
 
     expect(totals).toBeNull();
+  });
+});
+
+describe("closingBalance", () => {
+  it("adds the totals of all the sales to the opening balance", () => {
+    const balance = closingBalance(200000, [
+      { total: 12500 },
+      { total: 20000 },
+      { total: 7300 },
+    ]);
+
+    expect(balance).toBe(239800);
+  });
+
+  it("returns the opening balance when there are no sales", () => {
+    const balance = closingBalance(200000, []);
+
+    expect(balance).toBe(200000);
+  });
+
+  it("returns the total of the sales when the opening balance is zero", () => {
+    const balance = closingBalance(0, [{ total: 12500 }, { total: 20000 }]);
+
+    expect(balance).toBe(32500);
   });
 });
 
