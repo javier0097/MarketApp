@@ -15,7 +15,11 @@ import { getSales, type SaleResponse } from "../api/sales.ts";
 import { formatShortDate, today } from "../lib/dates.ts";
 import { formatQuantity } from "../lib/inventory.ts";
 import { formatMoney } from "../lib/money.ts";
-import { formatRegistered, paymentText } from "../lib/sales.ts";
+import {
+  formatRegistered,
+  paymentText,
+  totalsByPaymentMethod,
+} from "../lib/sales.ts";
 
 // Tied to the date it was loaded for, so a list is never shown under another date while the next one loads
 type LoadedSales =
@@ -72,18 +76,7 @@ function SaleList() {
           error={dateError}
           w={220}
         />
-        {sales.length > 0 && (
-          <Text size="sm">
-            {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
-            {formatShortDate(selectedDate)} ·{" "}
-            <Text span inherit fw={700}>
-              Total vendido:{" "}
-              {formatMoney(
-                sales.reduce((total, sale) => total + sale.total, 0),
-              )}
-            </Text>
-          </Text>
-        )}
+        {sales.length > 0 && <SaleSummary date={selectedDate} sales={sales} />}
       </Group>
       {current === null ? (
         <Loader />
@@ -107,6 +100,33 @@ function SaleList() {
         <SaleTable sales={sales} />
       )}
     </Stack>
+  );
+}
+
+function SaleSummary({ date, sales }: { date: string; sales: SaleResponse[] }) {
+  const methodTotals = totalsByPaymentMethod(sales);
+
+  return (
+    <Box ta="right">
+      <Text size="sm">
+        {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
+        {formatShortDate(date)} ·{" "}
+        <Text span inherit fw={700}>
+          Total vendido:{" "}
+          {formatMoney(sales.reduce((total, sale) => total + sale.total, 0))}
+        </Text>
+      </Text>
+      {methodTotals !== null && (
+        <>
+          <Text size="xs" c="dimmed">
+            Efectivo: {formatMoney(methodTotals.cash)}
+          </Text>
+          <Text size="xs" c="dimmed">
+            QR: {formatMoney(methodTotals.qr)}
+          </Text>
+        </>
+      )}
+    </Box>
   );
 }
 

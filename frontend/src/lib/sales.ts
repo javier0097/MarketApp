@@ -1,4 +1,4 @@
-import type { SaleResponse } from "../api/sales.ts";
+import type { PaymentMethod, SaleResponse } from "../api/sales.ts";
 import { formatDateTime, formatTime, localDate } from "./dates.ts";
 import { formatMoney } from "./money.ts";
 
@@ -17,6 +17,20 @@ export function saleTotal(
     (total, line) => total + lineAmount(line.salePrice, line.quantity),
     0,
   );
+}
+
+export function totalsByPaymentMethod(
+  sales: Pick<SaleResponse, "paymentMethod" | "total">[],
+): { cash: number; qr: number } | null {
+  if (sales.every((sale) => sale.paymentMethod === null)) {
+    return null;
+  }
+
+  const totalPaidBy = (method: PaymentMethod) =>
+    sales
+      .filter((sale) => sale.paymentMethod === method)
+      .reduce((total, sale) => total + sale.total, 0);
+  return { cash: totalPaidBy("Cash"), qr: totalPaidBy("Qr") };
 }
 
 export function paymentText({
