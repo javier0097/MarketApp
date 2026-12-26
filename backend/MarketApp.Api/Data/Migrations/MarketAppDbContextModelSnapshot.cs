@@ -79,6 +79,35 @@ namespace MarketApp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MarketApp.Api.Entities.OpeningBalance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date")
+                        .IsUnique();
+
+                    b.ToTable("OpeningBalances", t =>
+                        {
+                            t.HasCheckConstraint("CK_OpeningBalance_Amount_NonNegative", "\"Amount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MarketApp.Api.Entities.Product", b =>
                 {
                     b.Property<int>("Id")
