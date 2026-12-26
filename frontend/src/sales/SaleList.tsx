@@ -106,6 +106,7 @@ function SaleList() {
             key={current.date}
             sales={current.sales}
             openingBalance={current.openingBalance}
+            openingBalanceReadOnly={dateError !== undefined}
             onOpeningBalanceSaved={updateOpeningBalance}
           />
         )}
@@ -138,10 +139,12 @@ function SaleList() {
 function SaleSummary({
   sales,
   openingBalance,
+  openingBalanceReadOnly,
   onOpeningBalanceSaved,
 }: {
   sales: SaleResponse[];
   openingBalance: OpeningBalanceResponse;
+  openingBalanceReadOnly: boolean;
   onOpeningBalanceSaved: (openingBalance: OpeningBalanceResponse) => void;
 }) {
   const methodTotals = totalsByPaymentMethod(sales);
@@ -166,7 +169,9 @@ function SaleSummary({
         </>
       )}
       <OpeningBalanceForm
+        key={openingBalanceReadOnly ? "read-only" : "editable"}
         balance={openingBalance}
+        readOnly={openingBalanceReadOnly}
         onSaved={onOpeningBalanceSaved}
       />
       {openingBalance.amount !== null && (

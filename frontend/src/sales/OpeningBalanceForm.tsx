@@ -13,9 +13,11 @@ import { formatMoney, fromThousandths, toThousandths } from "../lib/money.ts";
 
 function OpeningBalanceForm({
   balance,
+  readOnly,
   onSaved,
 }: {
   balance: OpeningBalanceResponse;
+  readOnly: boolean;
   onSaved: (balance: OpeningBalanceResponse) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -71,17 +73,22 @@ function OpeningBalanceForm({
         Saldo inicial:{" "}
         {balance.amount === null
           ? "no registrado"
-          : formatMoney(balance.amount)}{" "}
-        ·{" "}
-        <Anchor
-          underline="always"
-          component="button"
-          type="button"
-          inherit
-          onClick={startEditing}
-        >
-          {balance.amount === null ? "Registrar" : "Editar"}
-        </Anchor>
+          : formatMoney(balance.amount)}
+        {!readOnly && (
+          <>
+            {" "}
+            ·{" "}
+            <Anchor
+              underline="always"
+              component="button"
+              type="button"
+              inherit
+              onClick={startEditing}
+            >
+              {balance.amount === null ? "Registrar" : "Editar"}
+            </Anchor>
+          </>
+        )}
       </Text>
     );
   }
@@ -111,6 +118,7 @@ function OpeningBalanceForm({
             setAmount(value);
             setError(null);
           }}
+          onFocus={(event) => event.currentTarget.select()}
           onBlur={() =>
             setAmount((current) =>
               current === "" ? current : Number(current).toFixed(2),
