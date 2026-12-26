@@ -4,6 +4,7 @@ import {
   lineAmount,
   paymentText,
   saleTotal,
+  totalsByPaymentMethod,
 } from "./sales.ts";
 
 // Rule: price x quantity, rounded once to a multiple of 100 (a remainder of 50 or more
@@ -130,6 +131,60 @@ describe("saleTotal", () => {
     const total = saleTotal(lines);
 
     expect(total).toBe(2400);
+  });
+});
+
+describe("totalsByPaymentMethod", () => {
+  it("adds up the sales of each payment method separately", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Cash", total: 12500 },
+      { paymentMethod: "Qr", total: 20000 },
+      { paymentMethod: "Cash", total: 7300 },
+      { paymentMethod: "Qr", total: 4600 },
+    ]);
+
+    expect(totals).toEqual({ cash: 19800, qr: 24600 });
+  });
+
+  it("returns zero for qr when all the sales were paid in cash", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Cash", total: 12500 },
+    ]);
+
+    expect(totals).toEqual({ cash: 12500, qr: 0 });
+  });
+
+  it("returns zero for cash when all the sales were paid by qr", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Qr", total: 20000 },
+    ]);
+
+    expect(totals).toEqual({ cash: 0, qr: 20000 });
+  });
+
+  it("leaves out the sales without a payment method when others have one", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: null, total: 3100 },
+      { paymentMethod: "Cash", total: 12500 },
+      { paymentMethod: "Qr", total: 20000 },
+    ]);
+
+    expect(totals).toEqual({ cash: 12500, qr: 20000 });
+  });
+
+  it("returns null when no sale has a payment method", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: null, total: 3100 },
+      { paymentMethod: null, total: 5400 },
+    ]);
+
+    expect(totals).toBeNull();
+  });
+
+  it("returns null when there are no sales", () => {
+    const totals = totalsByPaymentMethod([]);
+
+    expect(totals).toBeNull();
   });
 });
 
