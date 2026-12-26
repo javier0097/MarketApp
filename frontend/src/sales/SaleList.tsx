@@ -118,10 +118,10 @@ function SaleSummary({ date, sales }: { date: string; sales: SaleResponse[] }) {
       </Text>
       {methodTotals !== null && (
         <>
-          <Text size="xs" c="dimmed">
+          <Text size="sm" c="gray.7">
             Efectivo: {formatMoney(methodTotals.cash)}
           </Text>
-          <Text size="xs" c="dimmed">
+          <Text size="sm" c="gray.7">
             QR: {formatMoney(methodTotals.qr)}
           </Text>
         </>
