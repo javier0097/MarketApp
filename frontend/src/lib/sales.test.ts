@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  closingBalance,
   formatRegistered,
   lineAmount,
   paymentText,
   saleTotal,
+  totalsByPaymentMethod,
 } from "./sales.ts";
 
 // Rule: price x quantity, rounded once to a multiple of 100 (a remainder of 50 or more
@@ -130,6 +132,84 @@ describe("saleTotal", () => {
     const total = saleTotal(lines);
 
     expect(total).toBe(2400);
+  });
+});
+
+describe("totalsByPaymentMethod", () => {
+  it("adds up the sales of each payment method separately", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Cash", total: 12500 },
+      { paymentMethod: "Qr", total: 20000 },
+      { paymentMethod: "Cash", total: 7300 },
+      { paymentMethod: "Qr", total: 4600 },
+    ]);
+
+    expect(totals).toEqual({ cash: 19800, qr: 24600 });
+  });
+
+  it("returns zero for qr when all the sales were paid in cash", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Cash", total: 12500 },
+    ]);
+
+    expect(totals).toEqual({ cash: 12500, qr: 0 });
+  });
+
+  it("returns zero for cash when all the sales were paid by qr", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: "Qr", total: 20000 },
+    ]);
+
+    expect(totals).toEqual({ cash: 0, qr: 20000 });
+  });
+
+  it("leaves out the sales without a payment method when others have one", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: null, total: 3100 },
+      { paymentMethod: "Cash", total: 12500 },
+      { paymentMethod: "Qr", total: 20000 },
+    ]);
+
+    expect(totals).toEqual({ cash: 12500, qr: 20000 });
+  });
+
+  it("returns null when no sale has a payment method", () => {
+    const totals = totalsByPaymentMethod([
+      { paymentMethod: null, total: 3100 },
+      { paymentMethod: null, total: 5400 },
+    ]);
+
+    expect(totals).toBeNull();
+  });
+
+  it("returns null when there are no sales", () => {
+    const totals = totalsByPaymentMethod([]);
+
+    expect(totals).toBeNull();
+  });
+});
+
+describe("closingBalance", () => {
+  it("adds the totals of all the sales to the opening balance", () => {
+    const balance = closingBalance(200000, [
+      { total: 12500 },
+      { total: 20000 },
+      { total: 7300 },
+    ]);
+
+    expect(balance).toBe(239800);
+  });
+
+  it("returns the opening balance when there are no sales", () => {
+    const balance = closingBalance(200000, []);
+
+    expect(balance).toBe(200000);
+  });
+
+  it("returns the total of the sales when the opening balance is zero", () => {
+    const balance = closingBalance(0, [{ total: 12500 }, { total: 20000 }]);
+
+    expect(balance).toBe(32500);
   });
 });
 

@@ -33,6 +33,7 @@ builder.Services.AddDbContext<MarketAppDbContext>(options => options
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryMovementService, InventoryMovementService>();
 builder.Services.AddScoped<ISaleService, SaleService>();
+builder.Services.AddScoped<IOpeningBalanceService, OpeningBalanceService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 

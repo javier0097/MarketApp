@@ -44,6 +44,16 @@ and the mapping in `Data/MarketAppDbContext.cs`.
 | `PaidAmount` | `int?` | Thousandths of a boliviano. What the customer handed over in cash. Null with QR, or when it was left empty |
 | `Note` | `string?` | For cases such as a mixed payment |
 
+## OpeningBalance
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `Id` | `int` | Auto-increment |
+| `Date` | `DateOnly` | Calendar date, no time. Unique: one opening balance per day |
+| `Amount` | `int` | Thousandths of a boliviano, never negative. The money in the drawer when the day starts |
+| `CreatedAt` | `DateTime` | UTC. When it was entered |
+| `UpdatedAt` | `DateTime` | UTC. When it was last corrected; equal to `CreatedAt` until then |
+
 ## Decisions
 
 **Stock and cost are not stored.** They are calculated by adding up the
@@ -89,6 +99,12 @@ customer's hands, so what is wrong is the recorded stock, and refusing the
 sale would lose the record of it.
 
 **Sales cannot be edited or voided** yet.
+
+**The closing balance of a day is not stored.** It is the opening balance plus
+the total sold that day, so it always matches the sales. It is not calculated
+from the cash and QR amounts, which leave out the sales without a recorded
+payment method. A day with no opening balance recorded has no closing balance:
+taking it as zero would show a wrong figure that looks right.
 
 **A split is two linked movements.** Opening packages to sell their units,
 which are another product, records an outbound of the packages and an inbound

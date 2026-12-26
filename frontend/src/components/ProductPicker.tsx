@@ -24,6 +24,7 @@ type ProductPickerProps<T extends ProductResponse> = {
   error?: string;
   inputRef: Ref<HTMLInputElement>;
   autoFocus?: boolean;
+  showSalePrice?: boolean;
 };
 
 function ProductPicker<T extends ProductResponse>({
@@ -36,6 +37,7 @@ function ProductPicker<T extends ProductResponse>({
   error,
   inputRef,
   autoFocus = true,
+  showSalePrice = false,
 }: ProductPickerProps<T>) {
   const combobox = useCombobox();
   const { selectFirstOption } = combobox;
@@ -102,12 +104,23 @@ function ProductPicker<T extends ProductResponse>({
                   value={String(candidate.id)}
                   key={candidate.id}
                 >
-                  <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                    {candidate.name}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {candidate.code}
-                  </Text>
+                  {showSalePrice ? (
+                    <span style={{ overflowWrap: "anywhere" }}>
+                      {candidate.name} · {candidate.code} ·{" "}
+                      <strong style={{ whiteSpace: "nowrap" }}>
+                        {formatMoney(candidate.salePrice)}
+                      </strong>
+                    </span>
+                  ) : (
+                    <>
+                      <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                        {candidate.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {candidate.code}
+                      </Text>
+                    </>
+                  )}
                 </Combobox.Option>
               ))
             )}

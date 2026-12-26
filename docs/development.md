@@ -92,6 +92,14 @@ expected. They stay as a separate check, done at the end.
   `frontend/src/**/*.test.ts`; any other path is blocked, so it never sees the
   production code. Reading the existing tests lets it extend them and skip what
   is already covered; its prompt treats them as coverage, not as the rules.
+- The hook does not see files mentioned with `@` in the task: Claude Code adds
+  their content to the message without any tool call. The `deny` rules in
+  `.claude/test-writer.settings.json` cover those: the agent gets the path but
+  not the content, with no warning. The rules starting with `!` are the
+  exceptions that keep the frontend tests readable. Unlike the hook, which
+  blocks everything except tests, the rules block only what they list, because
+  a rule that blocks everything also blocks the tests. **If code is added in
+  another folder or with another extension, add it to the rules.**
 - The qa-tester has the browser and web search; the browser tools that run
   code inside the page are removed, so it can only use the screen. It can
   read, edit and create QA reports only: a hook like the test-writer's

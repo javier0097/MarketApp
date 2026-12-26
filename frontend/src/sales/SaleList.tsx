@@ -11,28 +11,47 @@ import {
   TextInput,
 } from "@mantine/core";
 import { getErrorMessage } from "../api/errors.ts";
+import {
+  getOpeningBalance,
+  type OpeningBalanceResponse,
+} from "../api/openingBalances.ts";
 import { getSales, type SaleResponse } from "../api/sales.ts";
 import { formatShortDate, today } from "../lib/dates.ts";
 import { formatQuantity } from "../lib/inventory.ts";
 import { formatMoney } from "../lib/money.ts";
-import { formatRegistered, paymentText } from "../lib/sales.ts";
+import {
+  closingBalance,
+  formatRegistered,
+  paymentText,
+  totalsByPaymentMethod,
+  totalSold,
+} from "../lib/sales.ts";
+import OpeningBalanceForm from "./OpeningBalanceForm.tsx";
 
-// Tied to the date it was loaded for, so a list is never shown under another date while the next one loads
-type LoadedSales =
-  { date: string; sales: SaleResponse[] } | { date: string; error: string };
+// Tied to the date it was loaded for, so nothing is shown under another date while the next one loads
+type LoadedDay =
+  | {
+      date: string;
+      sales: SaleResponse[];
+      openingBalance: OpeningBalanceResponse;
+    }
+  | { date: string; error: string };
 
 function SaleList() {
   const [dateText, setDateText] = useState(today);
   const [selectedDate, setSelectedDate] = useState(today);
-  const [loaded, setLoaded] = useState<LoadedSales | null>(null);
+  const [loaded, setLoaded] = useState<LoadedDay | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadSales() {
+    async function loadDay() {
       try {
-        const sales = await getSales(selectedDate, controller.signal);
-        setLoaded({ date: selectedDate, sales });
+        const [sales, openingBalance] = await Promise.all([
+          getSales(selectedDate, controller.signal),
+          getOpeningBalance(selectedDate, controller.signal),
+        ]);
+        setLoaded({ date: selectedDate, sales, openingBalance });
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoaded({ date: selectedDate, error: getErrorMessage(error) });
@@ -40,9 +59,19 @@ function SaleList() {
       }
     }
 
-    loadSales();
+    loadDay();
     return () => controller.abort();
   }, [selectedDate]);
+
+  function updateOpeningBalance(openingBalance: OpeningBalanceResponse) {
+    setLoaded((current) =>
+      current !== null &&
+      "sales" in current &&
+      current.date === openingBalance.date
+        ? { ...current, openingBalance }
+        : current,
+    );
+  }
 
   const dateError =
     dateText === ""
@@ -56,7 +85,7 @@ function SaleList() {
 
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
+      <Group justify="space-between" align="flex-start">
         <TextInput
           type="date"
           label="Fecha de la venta"
@@ -72,17 +101,14 @@ function SaleList() {
           error={dateError}
           w={220}
         />
-        {sales.length > 0 && (
-          <Text size="sm">
-            {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
-            {formatShortDate(selectedDate)} ·{" "}
-            <Text span inherit fw={700}>
-              Total vendido:{" "}
-              {formatMoney(
-                sales.reduce((total, sale) => total + sale.total, 0),
-              )}
-            </Text>
-          </Text>
+        {current !== null && "sales" in current && (
+          <SaleSummary
+            key={current.date}
+            sales={current.sales}
+            openingBalance={current.openingBalance}
+            openingBalanceReadOnly={dateError !== undefined}
+            onOpeningBalanceSaved={updateOpeningBalance}
+          />
         )}
       </Group>
       {current === null ? (
@@ -107,6 +133,54 @@ function SaleList() {
         <SaleTable sales={sales} />
       )}
     </Stack>
+  );
+}
+
+function SaleSummary({
+  sales,
+  openingBalance,
+  openingBalanceReadOnly,
+  onOpeningBalanceSaved,
+}: {
+  sales: SaleResponse[];
+  openingBalance: OpeningBalanceResponse;
+  openingBalanceReadOnly: boolean;
+  onOpeningBalanceSaved: (openingBalance: OpeningBalanceResponse) => void;
+}) {
+  const methodTotals = totalsByPaymentMethod(sales);
+
+  return (
+    <Box ta="right">
+      <Text size="sm">
+        {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
+        {formatShortDate(openingBalance.date)} ·{" "}
+        <Text span inherit fw={700}>
+          Total vendido: {formatMoney(totalSold(sales))}
+        </Text>
+      </Text>
+      {methodTotals !== null && (
+        <>
+          <Text size="sm" c="gray.7">
+            Efectivo: {formatMoney(methodTotals.cash)}
+          </Text>
+          <Text size="sm" c="gray.7">
+            QR: {formatMoney(methodTotals.qr)}
+          </Text>
+        </>
+      )}
+      <OpeningBalanceForm
+        key={openingBalanceReadOnly ? "read-only" : "editable"}
+        balance={openingBalance}
+        readOnly={openingBalanceReadOnly}
+        onSaved={onOpeningBalanceSaved}
+      />
+      {openingBalance.amount !== null && (
+        <Text size="sm" fw={700}>
+          Saldo final:{" "}
+          {formatMoney(closingBalance(openingBalance.amount, sales))}
+        </Text>
+      )}
+    </Box>
   );
 }
 

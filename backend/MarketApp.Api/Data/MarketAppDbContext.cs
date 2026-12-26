@@ -8,6 +8,7 @@ public class MarketAppDbContext(DbContextOptions<MarketAppDbContext> options) : 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
     public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -32,6 +33,12 @@ public class MarketAppDbContext(DbContextOptions<MarketAppDbContext> options) : 
                 t.HasCheckConstraint("CK_InventoryMovement_Quantity_Positive", "\"Quantity\" > 0");
                 t.HasCheckConstraint("CK_InventoryMovement_Amount_NonNegative", "\"Amount\" >= 0");
             });
+        });
+
+        modelBuilder.Entity<OpeningBalance>(balance =>
+        {
+            balance.HasIndex(b => b.Date).IsUnique();
+            balance.ToTable(t => t.HasCheckConstraint("CK_OpeningBalance_Amount_NonNegative", "\"Amount\" >= 0"));
         });
     }
 }
