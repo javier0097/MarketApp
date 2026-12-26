@@ -284,6 +284,7 @@ function SaleForm() {
             }}
             onPick={() => productInputRef.current?.focus()}
             inputRef={productInputRef}
+            showSalePrice
           />
         </Box>
         {lines.length > 0 && (
