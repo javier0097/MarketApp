@@ -11,6 +11,10 @@ import {
   TextInput,
 } from "@mantine/core";
 import { getErrorMessage } from "../api/errors.ts";
+import {
+  getOpeningBalance,
+  type OpeningBalanceResponse,
+} from "../api/openingBalances.ts";
 import { getSales, type SaleResponse } from "../api/sales.ts";
 import { formatShortDate, today } from "../lib/dates.ts";
 import { formatQuantity } from "../lib/inventory.ts";
@@ -20,23 +24,32 @@ import {
   paymentText,
   totalsByPaymentMethod,
 } from "../lib/sales.ts";
+import OpeningBalanceForm from "./OpeningBalanceForm.tsx";
 
-// Tied to the date it was loaded for, so a list is never shown under another date while the next one loads
-type LoadedSales =
-  { date: string; sales: SaleResponse[] } | { date: string; error: string };
+// Tied to the date it was loaded for, so nothing is shown under another date while the next one loads
+type LoadedDay =
+  | {
+      date: string;
+      sales: SaleResponse[];
+      openingBalance: OpeningBalanceResponse;
+    }
+  | { date: string; error: string };
 
 function SaleList() {
   const [dateText, setDateText] = useState(today);
   const [selectedDate, setSelectedDate] = useState(today);
-  const [loaded, setLoaded] = useState<LoadedSales | null>(null);
+  const [loaded, setLoaded] = useState<LoadedDay | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadSales() {
+    async function loadDay() {
       try {
-        const sales = await getSales(selectedDate, controller.signal);
-        setLoaded({ date: selectedDate, sales });
+        const [sales, openingBalance] = await Promise.all([
+          getSales(selectedDate, controller.signal),
+          getOpeningBalance(selectedDate, controller.signal),
+        ]);
+        setLoaded({ date: selectedDate, sales, openingBalance });
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoaded({ date: selectedDate, error: getErrorMessage(error) });
@@ -44,9 +57,19 @@ function SaleList() {
       }
     }
 
-    loadSales();
+    loadDay();
     return () => controller.abort();
   }, [selectedDate]);
+
+  function updateOpeningBalance(openingBalance: OpeningBalanceResponse) {
+    setLoaded((current) =>
+      current !== null &&
+      "sales" in current &&
+      current.date === openingBalance.date
+        ? { ...current, openingBalance }
+        : current,
+    );
+  }
 
   const dateError =
     dateText === ""
@@ -78,6 +101,13 @@ function SaleList() {
         />
         {sales.length > 0 && <SaleSummary date={selectedDate} sales={sales} />}
       </Group>
+      {current !== null && "sales" in current && (
+        <OpeningBalanceForm
+          key={current.date}
+          balance={current.openingBalance}
+          onSaved={updateOpeningBalance}
+        />
+      )}
       {current === null ? (
         <Loader />
       ) : "error" in current ? (
