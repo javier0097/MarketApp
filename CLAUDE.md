@@ -199,6 +199,9 @@ them.
 - Multi-step processes shown as numbered steps with a summary before
   confirming.
 - Show the consequence before confirming, with concrete values.
+- A confirmation modal (`ConfirmModal`) is only for actions that lose or undo
+  work. Saving never asks for confirmation: the form already shows what will
+  be saved.
 - Empty states explain what goes there and what to do next — they are the
   first-time manual.
 - Never an icon-only button, except the X that clears a search box. Never an

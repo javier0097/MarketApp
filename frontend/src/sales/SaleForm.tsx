@@ -23,6 +23,7 @@ import { formatQuantity, stockAfterOutbound } from "../lib/inventory.ts";
 import { formatMoney, toThousandths } from "../lib/money.ts";
 import { lineAmount, saleTotal } from "../lib/sales.ts";
 import { findProductByCode } from "../lib/search.ts";
+import ConfirmModal from "../components/ConfirmModal.tsx";
 import ProductPicker from "../components/ProductPicker.tsx";
 import SaleSavedAlert from "./SaleSavedAlert.tsx";
 
@@ -60,6 +61,7 @@ function SaleForm() {
   const [editingQuantityOf, setEditingQuantityOf] = useState<number | null>(
     null,
   );
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -168,6 +170,16 @@ function SaleForm() {
     setPaid("");
     setNote("");
     setErrors({});
+  }
+
+  function confirmClear() {
+    setConfirmingClear(false);
+    clearSale();
+  }
+
+  function cancelClear() {
+    setConfirmingClear(false);
+    productInputRef.current?.focus();
   }
 
   function showFieldErrors(fieldErrors: FieldErrors) {
@@ -288,11 +300,27 @@ function SaleForm() {
           />
         </Box>
         {lines.length > 0 && (
-          <Button variant="subtle" color="red" onClick={clearSale}>
+          <Button
+            variant="subtle"
+            color="red"
+            onClick={() => setConfirmingClear(true)}
+          >
             Vaciar venta
           </Button>
         )}
       </Group>
+      <ConfirmModal
+        opened={confirmingClear}
+        title="¿Vaciar la venta?"
+        confirmLabel="Vaciar venta"
+        onConfirm={confirmClear}
+        onCancel={cancelClear}
+      >
+        {lines.length === 1
+          ? "Se quitará 1 producto."
+          : `Se quitarán ${lines.length} productos.`}{" "}
+        También se borrarán el pago y la nota.
+      </ConfirmModal>
       {lines.length === 0 ? (
         <Text c="dimmed">
           Escanee o busque un producto para agregarlo a la venta.
