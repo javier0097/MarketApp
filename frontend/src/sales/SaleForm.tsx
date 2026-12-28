@@ -81,6 +81,10 @@ function SaleForm() {
         : [{ salePrice: line.product.salePrice, quantity }];
     }),
   );
+  const units = lines.reduce(
+    (sum, line) => sum + (validQuantity(line.quantity) ?? 0),
+    0,
+  );
   // Positive is the change to give back, negative what is still missing
   const paymentDifference =
     paid === "" || total === 0 ? null : toThousandths(Number(paid)) - total;
@@ -317,8 +321,9 @@ function SaleForm() {
         onCancel={cancelClear}
       >
         {lines.length === 1
-          ? "Se quitará 1 producto."
-          : `Se quitarán ${lines.length} productos.`}{" "}
+          ? "Se quitará 1 producto"
+          : `Se quitarán ${lines.length} productos`}
+        {units > lines.length && ` (${formatQuantity(units)} unidades)`}.
         También se borrarán el pago y la nota.
       </ConfirmModal>
       {lines.length === 0 ? (
