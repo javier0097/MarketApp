@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -27,6 +27,7 @@ import {
   totalSold,
 } from "../lib/sales.ts";
 import OpeningBalanceForm from "./OpeningBalanceForm.tsx";
+import VoidSaleModal from "./VoidSaleModal.tsx";
 
 // Tied to the date it was loaded for, so nothing is shown under another date while the next one loads
 type LoadedDay =
@@ -69,6 +70,19 @@ function SaleList() {
       "sales" in current &&
       current.date === openingBalance.date
         ? { ...current, openingBalance }
+        : current,
+    );
+  }
+
+  function updateSale(updated: SaleResponse) {
+    setLoaded((current) =>
+      current !== null && "sales" in current
+        ? {
+            ...current,
+            sales: current.sales.map((sale) =>
+              sale.id === updated.id ? updated : sale,
+            ),
+          }
         : current,
     );
   }
@@ -130,7 +144,7 @@ function SaleList() {
           <Text>No hay ventas en la fecha elegida.</Text>
         )
       ) : (
-        <SaleTable sales={sales} />
+        <SaleTable sales={sales} onSaleVoided={updateSale} />
       )}
     </Stack>
   );
@@ -147,15 +161,16 @@ function SaleSummary({
   openingBalanceReadOnly: boolean;
   onOpeningBalanceSaved: (openingBalance: OpeningBalanceResponse) => void;
 }) {
-  const methodTotals = totalsByPaymentMethod(sales);
+  const validSales = sales.filter((sale) => !sale.isVoided);
+  const methodTotals = totalsByPaymentMethod(validSales);
 
   return (
     <Box ta="right">
       <Text size="sm">
-        {sales.length} {sales.length === 1 ? "venta" : "ventas"} el{" "}
+        {validSales.length} {validSales.length === 1 ? "venta" : "ventas"} el{" "}
         {formatShortDate(openingBalance.date)} ·{" "}
         <Text span inherit fw={700}>
-          Total vendido: {formatMoney(totalSold(sales))}
+          Total vendido: {formatMoney(totalSold(validSales))}
         </Text>
       </Text>
       {methodTotals !== null && (
@@ -177,68 +192,113 @@ function SaleSummary({
       {openingBalance.amount !== null && (
         <Text size="sm" fw={700}>
           Saldo final:{" "}
-          {formatMoney(closingBalance(openingBalance.amount, sales))}
+          {formatMoney(closingBalance(openingBalance.amount, validSales))}
         </Text>
       )}
     </Box>
   );
 }
 
-function SaleTable({ sales }: { sales: SaleResponse[] }) {
+function SaleTable({
+  sales,
+  onSaleVoided,
+}: {
+  sales: SaleResponse[];
+  onSaleVoided: (sale: SaleResponse) => void;
+}) {
+  const [saleToVoid, setSaleToVoid] = useState<SaleResponse | null>(null);
+  const voidButtonRef = useRef<HTMLButtonElement>(null);
+
   return (
-    <Table striped verticalSpacing="sm">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Venta</Table.Th>
-          <Table.Th>Registrada</Table.Th>
-          <Table.Th>Productos</Table.Th>
-          <Table.Th>Pago</Table.Th>
-          <Table.Th>Nota</Table.Th>
-          <Table.Th ta="right">Total</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {sales.map((sale) => (
-          <Table.Tr key={sale.id} style={{ verticalAlign: "top" }}>
-            <Table.Td>#{sale.id}</Table.Td>
-            <Table.Td style={{ whiteSpace: "nowrap" }}>
-              {formatRegistered(sale)}
-            </Table.Td>
-            <Table.Td miw={320}>
-              <Stack gap="xs">
-                {sale.lines.map((line) => (
-                  <Group
-                    key={line.movementId}
-                    justify="space-between"
-                    align="flex-start"
-                    wrap="nowrap"
-                  >
-                    <Box style={{ overflowWrap: "anywhere" }}>
-                      <Text size="sm">
-                        {formatQuantity(line.quantity)} × {line.productName}
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {line.productCode}
-                      </Text>
-                    </Box>
-                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
-                      {formatMoney(line.amount)}
-                    </Text>
-                  </Group>
-                ))}
-              </Stack>
-            </Table.Td>
-            <Table.Td>{paymentText(sale)}</Table.Td>
-            <Table.Td style={{ overflowWrap: "anywhere" }}>
-              {sale.note}
-            </Table.Td>
-            <Table.Td ta="right" fw={700} style={{ whiteSpace: "nowrap" }}>
-              {formatMoney(sale.total)}
-            </Table.Td>
+    <>
+      <Table striped verticalSpacing="sm">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Venta</Table.Th>
+            <Table.Th>Registrada</Table.Th>
+            <Table.Th>Productos</Table.Th>
+            <Table.Th>Pago</Table.Th>
+            <Table.Th>Nota</Table.Th>
+            <Table.Th ta="right">Total</Table.Th>
+            <Table.Th />
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody>
+          {sales.map((sale) => (
+            <Table.Tr
+              key={sale.id}
+              c={sale.isVoided ? "dimmed" : undefined}
+              td={sale.isVoided ? "line-through" : undefined}
+              style={{ verticalAlign: "top" }}
+            >
+              <Table.Td>#{sale.id}</Table.Td>
+              <Table.Td style={{ whiteSpace: "nowrap" }}>
+                {formatRegistered(sale)}
+              </Table.Td>
+              <Table.Td miw={320}>
+                <Stack gap="xs">
+                  {sale.lines.map((line) => (
+                    <Group
+                      key={line.movementId}
+                      justify="space-between"
+                      align="flex-start"
+                      wrap="nowrap"
+                    >
+                      <Box style={{ overflowWrap: "anywhere" }}>
+                        <Text size="sm">
+                          {formatQuantity(line.quantity)} × {line.productName}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {line.productCode}
+                        </Text>
+                      </Box>
+                      <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                        {formatMoney(line.amount)}
+                      </Text>
+                    </Group>
+                  ))}
+                </Stack>
+              </Table.Td>
+              <Table.Td>{paymentText(sale)}</Table.Td>
+              <Table.Td style={{ overflowWrap: "anywhere" }}>
+                {sale.note}
+              </Table.Td>
+              <Table.Td ta="right" fw={700} style={{ whiteSpace: "nowrap" }}>
+                {formatMoney(sale.total)}
+              </Table.Td>
+              <Table.Td ta="right">
+                {!sale.isVoided && (
+                  <Button
+                    variant="subtle"
+                    color="red"
+                    size="xs"
+                    onClick={(event) => {
+                      voidButtonRef.current = event.currentTarget;
+                      setSaleToVoid(sale);
+                    }}
+                  >
+                    Anular
+                  </Button>
+                )}
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      {saleToVoid !== null && (
+        <VoidSaleModal
+          sale={saleToVoid}
+          onVoided={(sale) => {
+            setSaleToVoid(null);
+            onSaleVoided(sale);
+          }}
+          onCancel={() => {
+            setSaleToVoid(null);
+            voidButtonRef.current?.focus();
+          }}
+        />
+      )}
+    </>
   );
 }
 

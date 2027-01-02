@@ -203,7 +203,11 @@ function MovementTable({
       </Table.Thead>
       <Table.Tbody>
         {movements.map((movement) => (
-          <Table.Tr key={movement.id}>
+          <Table.Tr
+            key={movement.id}
+            c={movement.isVoided ? "dimmed" : undefined}
+            td={movement.isVoided ? "line-through" : undefined}
+          >
             <Table.Td style={{ whiteSpace: "nowrap" }}>
               {formatDateTime(movement.createdAt)}
             </Table.Td>

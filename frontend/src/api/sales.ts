@@ -32,6 +32,7 @@ export type SaleResponse = {
   paidAmount: number | null;
   note: string | null;
   total: number;
+  isVoided: boolean;
   lines: SaleLineResponse[];
 };
 
@@ -48,4 +49,8 @@ export function createSale(sale: CreateSaleRequest): Promise<SaleResponse> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(sale),
   });
+}
+
+export function voidSale(id: number): Promise<SaleResponse> {
+  return request(`/api/sales/${id}/void`, { method: "POST" });
 }

@@ -70,6 +70,7 @@ export type InventoryMovementResponse = {
   productName: string;
   type: MovementType;
   isSplit: boolean;
+  isVoided: boolean;
   quantity: number;
   amount: number;
   movementDate: string;

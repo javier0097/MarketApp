@@ -5,6 +5,8 @@ type ConfirmModalProps = {
   opened: boolean;
   title: string;
   confirmLabel: string;
+  confirmDisabled?: boolean;
+  confirming?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children: ReactNode;
@@ -14,6 +16,8 @@ function ConfirmModal({
   opened,
   title,
   confirmLabel,
+  confirmDisabled = false,
+  confirming = false,
   onConfirm,
   onCancel,
   children,
@@ -21,7 +25,7 @@ function ConfirmModal({
   return (
     <Modal
       opened={opened}
-      onClose={onCancel}
+      onClose={confirming ? () => {} : onCancel}
       title={title}
       withCloseButton={false}
       // The screen decides where the focus goes; by default Mantine returns it to the button that opened the modal
@@ -31,10 +35,20 @@ function ConfirmModal({
       <Stack gap="lg">
         <div>{children}</div>
         <Group justify="flex-end">
-          <Button variant="default" onClick={onCancel} data-autofocus>
+          <Button
+            variant="default"
+            onClick={onCancel}
+            disabled={confirming}
+            data-autofocus
+          >
             Cancelar
           </Button>
-          <Button color="red" onClick={onConfirm}>
+          <Button
+            color="red"
+            onClick={onConfirm}
+            disabled={confirmDisabled}
+            loading={confirming}
+          >
             {confirmLabel}
           </Button>
         </Group>
