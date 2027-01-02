@@ -10,4 +10,5 @@ public record SaleResponse(
     int? PaidAmount,
     string? Note,
     int Total,
+    bool IsVoided,
     List<SaleLineResponse> Lines);

@@ -144,10 +144,10 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
 
         return new SplitResponse(
             new InventoryMovementResponse(
-                packages.Id, packageProduct.Id, packageProduct.Code, packageProduct.Name, packages.Type, IsSplit: true,
+                packages.Id, packageProduct.Id, packageProduct.Code, packageProduct.Name, packages.Type, IsSplit: true, IsVoided: false,
                 packages.Quantity, packages.Amount, packages.MovementDate, packages.Note, packages.CreatedAt),
             new InventoryMovementResponse(
-                units.Id, unitProduct.Id, unitProduct.Code, unitProduct.Name, units.Type, IsSplit: true,
+                units.Id, unitProduct.Id, unitProduct.Code, unitProduct.Name, units.Type, IsSplit: true, IsVoided: false,
                 units.Quantity, units.Amount, units.MovementDate, units.Note, units.CreatedAt));
     }
 
@@ -157,7 +157,7 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
             .Select(m => new InventoryMovementResponse(
                 m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type,
                 m.SplitFromMovementId != null || db.InventoryMovements.Any(units => units.SplitFromMovementId == m.Id),
-                m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
+                m.IsVoided, m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
             .ToListAsync();
 
     public async Task<InventoryMovementResponse> GetByIdAsync(int id) =>
@@ -166,7 +166,7 @@ public class InventoryMovementService(MarketAppDbContext db, ILogger<InventoryMo
             .Select(m => new InventoryMovementResponse(
                 m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Type,
                 m.SplitFromMovementId != null || db.InventoryMovements.Any(units => units.SplitFromMovementId == m.Id),
-                m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
+                m.IsVoided, m.Quantity, m.Amount, m.MovementDate, m.Note, m.CreatedAt))
             .FirstOrDefaultAsync() ?? throw new NotFoundException("El movimiento no existe.");
 
     public async Task<StockSummaryResponse> GetStockSummaryAsync(int productId)

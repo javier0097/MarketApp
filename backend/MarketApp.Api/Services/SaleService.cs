@@ -30,6 +30,7 @@ public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : I
                 m.Product.Name,
                 m.Quantity,
                 m.Amount,
+                m.IsVoided,
                 m.CreatedAt,
             })
             .ToListAsync();
@@ -41,6 +42,7 @@ public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : I
                 var first = sale.First();
                 return new SaleResponse(
                     sale.Key, date, sale.Min(m => m.CreatedAt), first.PaymentMethod, first.PaidAmount, first.SaleNote, sale.Sum(m => m.Amount),
+                    sale.All(m => m.IsVoided),
                     sale.OrderBy(m => m.Id)
                         .Select(m => new SaleLineResponse(m.Id, m.ProductId, m.Code, m.Name, m.Quantity, m.Amount))
                         .ToList());
@@ -101,10 +103,51 @@ public class SaleService(MarketAppDbContext db, ILogger<SaleService> logger) : I
             movements.Select(m => new { m.Id, m.ProductId, m.Quantity, m.Amount }));
 
         return new SaleResponse(
-            sale.Id, saleDate, now, paymentMethod, sale.PaidAmount, sale.Note, (int)total,
+            sale.Id, saleDate, now, paymentMethod, sale.PaidAmount, sale.Note, (int)total, IsVoided: false,
             movements
                 .Select(m => new SaleLineResponse(
                     m.Id, m.ProductId, products[m.ProductId].Code, products[m.ProductId].Name, m.Quantity, m.Amount))
+                .ToList());
+    }
+
+    public async Task<SaleResponse> VoidAsync(int id)
+    {
+        var movements = await db.InventoryMovements
+            .Include(m => m.Sale)
+            .Include(m => m.Product)
+            .Where(m => m.SaleId == id)
+            .OrderBy(m => m.Id)
+            .ToListAsync();
+        if (movements.Count == 0)
+        {
+            throw new NotFoundException("La venta no existe.");
+        }
+
+        if (movements.All(m => m.IsVoided))
+        {
+            throw new NotFoundException("Esta venta ya está anulada.");
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var movement in movements)
+        {
+            movement.IsVoided = true;
+            movement.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync();
+
+        var first = movements[0];
+        var sale = first.Sale!;
+        var total = movements.Sum(m => m.Amount);
+        logger.LogInformation(
+            "Sale {SaleId} voided: {SaleDate} {Total} {@Lines}",
+            id, first.MovementDate, total, movements.Select(m => new { m.Id, m.ProductId, m.Quantity, m.Amount }));
+
+        return new SaleResponse(
+            id, first.MovementDate, first.CreatedAt, sale.PaymentMethod, sale.PaidAmount, sale.Note, total, IsVoided: true,
+            movements
+                .Select(m => new SaleLineResponse(m.Id, m.ProductId, m.Product.Code, m.Product.Name, m.Quantity, m.Amount))
                 .ToList());
     }
 

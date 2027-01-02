@@ -9,6 +9,7 @@ public record InventoryMovementResponse(
     string ProductName,
     MovementType Type,
     bool IsSplit,
+    bool IsVoided,
     int Quantity,
     int Amount,
     DateOnly MovementDate,

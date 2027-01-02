@@ -22,4 +22,11 @@ public class SalesController(ISaleService saleService) : ControllerBase
         var sale = await saleService.CreateAsync(request);
         return StatusCode(StatusCodes.Status201Created, sale);
     }
+
+    [HttpPost("{id:int}/void")]
+    public async Task<IActionResult> Void(int id)
+    {
+        var sale = await saleService.VoidAsync(id);
+        return Ok(sale);
+    }
 }

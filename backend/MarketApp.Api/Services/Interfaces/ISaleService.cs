@@ -7,4 +7,5 @@ public interface ISaleService
 {
     Task<List<SaleResponse>> GetByDateAsync(DateOnly date);
     Task<SaleResponse> CreateAsync(CreateSaleRequest request);
+    Task<SaleResponse> VoidAsync(int id);
 }
