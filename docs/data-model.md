@@ -29,11 +29,11 @@ and the mapping in `Data/MarketAppDbContext.cs`.
 | `Amount` | `int` | Thousandths of a boliviano, never negative. Cost on inbound, income on the outbound of a sale, cost on the outbound of a split, `0` when no money was involved |
 | `MovementDate` | `DateOnly` | Calendar date, no time. When it happened; the user can edit it |
 | `CreatedAt` | `DateTime` | UTC. When it was entered |
-| `UpdatedAt` | `DateTime` | UTC. When it was last edited; equal to `CreatedAt` until then |
+| `UpdatedAt` | `DateTime` | UTC. When it was last edited or voided; equal to `CreatedAt` until then |
 | `CreatedById` | `int?` | Null until authentication exists |
 | `Note` | `string?` | |
 | `IsVoided` | `bool` | `true` when the movement was cancelled |
-| `VoidReason` | `string?` | Why it was voided |
+| `VoidReason` | `string?` | Not used: voiding a sale asks for no reason |
 
 ## Sale
 
@@ -98,7 +98,13 @@ always for the exact total.
 customer's hands, so what is wrong is the recorded stock, and refusing the
 sale would lose the record of it.
 
-**Sales cannot be edited or voided** yet.
+**A sale can be voided, but not edited.** Voiding marks all its outbounds as
+voided in one save, so a sale is never left partly voided, and its products
+return to the stock. `Sale` stores nothing about it: a sale is voided when its
+outbounds are. Voided sales stay in the lists as a record, but count in no
+total, including the closing balance of their day. No reason is asked for, and
+a void cannot be undone: a sale voided by mistake is recorded again. Only sales
+can be voided, not inbounds or splits.
 
 **The closing balance of a day is not stored.** It is the opening balance plus
 the total sold that day, so it always matches the sales. It is not calculated
@@ -128,7 +134,7 @@ edited, so movements written on paper while the app was unavailable can be
 loaded later. `CreatedAt` is when it was entered.
 
 **Nothing is deleted.** Products are deactivated with `IsActive`, and
-movements are voided with a reason. The database backs this up: deleting a
+movements are voided with `IsVoided`. The database backs this up: deleting a
 product that has movements is rejected (`ON DELETE RESTRICT`).
 
 **The database rejects invalid values.** Check constraints enforce

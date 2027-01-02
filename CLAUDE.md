@@ -276,7 +276,11 @@ Decisions that are not obvious from the code:
 - **A sale can leave the stock negative.** The screen shows it in red but
   does not block it: the product is already in the customer's hands, so what
   is wrong is the recorded stock.
-- **Sales cannot be edited or voided** yet.
+- **Sales can be voided, but not edited.** A sale is voided whole, by voiding
+  all its outbounds in one save; `Sale` stores nothing about it. No reason is
+  asked for, and it cannot be undone: a sale voided by mistake is recorded
+  again. Voided sales stay in the lists, in gray and crossed out, but count in
+  no total.
 - **A split (*fraccionamiento*) opens packages to sell their units**, which
   are another product. It is an outbound of the packages and an inbound of the
   units, and the inbound points to the outbound (`SplitFromMovementId`). Both
@@ -288,7 +292,7 @@ Decisions that are not obvious from the code:
   unavailable they write on paper and load it later.
 - **Quantity is always positive.** The sign is given by the movement type.
 - **Nothing is deleted.** Products are deactivated (`IsActive`), movements are
-  voided with a reason. There is no global query filter: queries that only
+  voided (`IsVoided`). There is no global query filter: queries that only
   want active products filter `IsActive` explicitly, so a filter never hides
   data silently from a report.
 - **User columns are nullable** until auth exists.
